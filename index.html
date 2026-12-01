@@ -535,7 +535,7 @@ h1{font-size:20px;text-align:center;margin:0 0 2px}h2{font-size:14px;text-align:
 <section class="list-panel" id="listPanel">
  <h3>LISTA LAVORATORI</h3>
  <div class="list-actions">
-  <label class="file-label success">1. SCEGLI FILE LISTA<input type="file" id="fileLista" accept=".xlsx,.csv,.tsv,.pdf,.docx,text/csv,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
+  <label class="file-label success">1. SCEGLI FILE LISTA<input type="file" id="fileLista" accept=".lumen,.xlsx,.csv,.tsv,.pdf,.docx,text/csv,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
  </div>
  <div class="list-actions" id="lumenOtherListActions">
   <label class="file-label secondary">LEGGI FOTO / SCANSIONE (OCR)<input type="file" id="fileListaImmagine" accept="image/*"></label>
@@ -2143,7 +2143,7 @@ async function selectWorker(i){
   const row=activeDraftVersion===workerSelectionVersion&&activeDraftWorker&&workerMatch(activeDraftWorker,previous)>0?activeDraftWorker:null;
   const key=draftKey(previous,row);if(key)workerDrafts.set(key,previous);
  }
- const dataVisita=today();
+ const dataVisita=w.seduta_programmata||today();
  const dataDaRiaprire=w.visited?(text('v9Data')||dataVisita):dataVisita;
  const base={note_anagrafiche:w.note_anagrafiche||'',problemi:w.problemi||[],verifica_anagrafica:w.verifica_anagrafica,cognome:w.cognome||'',nome:w.nome||'',luogo_nascita:w.luogo_nascita||'',data_nascita:w.data_nascita||'',codice_fiscale:w.codice_fiscale||'',sesso:w.sesso||'',committente:w.committente||text('v9Committente'),datore_lavoro:w.datore_lavoro||text('v9Azienda'),mansione:w.mansione||'',data_cartella:dataVisita,data_giudizio:dataVisita,data_dichiarazione:dataVisita,stato_rapporto:'ATTIVO',firma_lavoratore_png:''};
  currentWorkerIndex=i;
@@ -2266,9 +2266,53 @@ function renderImportPreview(){
  body.querySelectorAll('button[data-pdel]').forEach(b=>b.onclick=()=>{pendingImportedWorkers.splice(+b.dataset.pdel,1);pendingImportedWorkers=validateImportedWorkers(pendingImportedWorkers);renderImportPreview()});
  let check=pendingImportedWorkers.filter(w=>w.da_verificare).length,known=pendingImportedWorkers.filter(w=>w.archivio_stato==='GIA CONOSCIUTO').length,possible=pendingImportedWorkers.filter(w=>w.archivio_stato==='POSSIBILE CORRISPONDENZA').length,fresh=pendingImportedWorkers.filter(w=>w.archivio_stato==='NUOVO LAVORATORE').length;meta.textContent=(pendingImportName?'FILE: '+pendingImportName+' — ':'')+'RIGHE: '+pendingImportedWorkers.length+' — GIÀ CONOSCIUTI: '+known+' — NUOVI: '+fresh+(possible?' — POSSIBILI CORRISPONDENZE: '+possible:'')+(check?' — DA VERIFICARE: '+check:' — NESSUNA ANOMALIA EVIDENTE');box.classList.add('show');box.scrollIntoView({behavior:'smooth',block:'nearest'})
 }
-document.getElementById('btnConfermaImport').onclick=async()=>{if(!pendingImportedWorkers.length)return;if(window.lumenCambiaLista)window.lumenCambiaLista.saveCurrentIntoActive();let sourceMeta=null;try{sourceMeta=await storeOriginalFile(pendingOriginalFile)}catch(err){if(!confirm('Non è stato possibile conservare una copia del file originale su questo dispositivo. Vuoi confermare comunque l’importazione?'))return}workers=pendingImportedWorkers.map(w=>({...w}));rememberWorkersInArchive(workers);if(sourceMeta){try{const activeRaw=lumenStorage.local.getItem('beltrami_v9_sessione_attiva');if(activeRaw){const activeObj=JSON.parse(activeRaw);activeObj.listaOriginale=sourceMeta;activeObj.aggiornata=new Date().toISOString();lumenStorage.local.setItem('beltrami_v9_sessione_attiva',JSON.stringify(activeObj))}}catch(_){}}currentWorkerIndex=-1;attachedSourceName=pendingImportName;pendingImportedWorkers=[];pendingImportName='';pendingOriginalFile=null;renderImportPreview();renderWorkers();if(window.lumenCambiaLista)window.lumenCambiaLista.registerCurrentAsNewList(attachedSourceName);let check=workers.filter(w=>w.da_verificare).length,known=workers.filter(w=>w.archivio_stato==='GIA CONOSCIUTO').length,fresh=workers.filter(w=>w.archivio_stato==='NUOVO LAVORATORE').length,possible=workers.filter(w=>w.archivio_stato==='POSSIBILE CORRISPONDENZA').length;showSaveInfo(check?'warn':'ok','IMPORTAZIONE CONFERMATA','Lavoratori importati: '+workers.length+'\nGià conosciuti: '+known+'\nNuovi: '+fresh+(possible?'\nPossibili corrispondenze: '+possible:'')+(check?'\nDa verificare: '+check:'\nDati principali senza anomalie evidenti.'));setStatus('LISTA IMPORTATA: '+workers.length+' — GIÀ CONOSCIUTI '+known+' — NUOVI '+fresh+(possible?' — POSSIBILI CORRISPONDENZE '+possible:'')+(check?' — DA VERIFICARE '+check:'')+'.')};
+async function leggiListaConReferti(bytes){
+ const p=JSON.parse(new TextDecoder().decode(bytes));
+ if(p.formato!=='LUMEN_LISTA_REFERTI_V1'||!Array.isArray(p.righe)||!Array.isArray(p.referti)||!/^\d{4}-\d{2}-\d{2}$/.test(p.seduta)||bytes.byteLength>100*1048576)throw Error('Pacchetto lista con referti non valido.');
+ const lista=validateImportedWorkers(rowsToWorkers(p.righe)), allegati=[];
+ for(const ref of p.referti){
+  const n=cartellaIdentity(ref);
+  if(!n.cognome||!n.nome||!/^\d{4}-\d{2}-\d{2}$/.test(n.dn))throw Error('Identità incompleta nel referto.');
+  const matches=lista.filter(w=>workerMatch(w,ref)===2&&cartellaIdentity(w).nomeKey===n.nomeKey);
+  if(matches.length!==1)throw Error('Abbinamento non univoco: '+ref.cognome+' '+ref.nome);
+  const w=matches[0], raw=Uint8Array.from(atob(ref.pdf),c=>c.charCodeAt(0));
+  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',raw)),v=>v.toString(16).padStart(2,'0')).join('');
+  if(hash!==ref.sha256||new TextDecoder().decode(raw.slice(0,5))!=='%PDF-')throw Error('PDF non valido: '+ref.file);
+  allegati.push({id:'LISTPDF_'+cartellaId(w)+'_'+p.seduta+'_'+hash,kind:'allegato_cartella_v1',workerKey:cartellaId(w),workerCf:w.codice_fiscale||'',workerBirth:n.dn,workerLabel:[w.cognome,w.nome].join(' '),listaNomeKey:n.nomeKey,visit:p.seduta,documentDate:'',name:ref.file,note:'Referto per la seduta del '+fmt(p.seduta),type:'application/pdf',size:raw.length,hash,savedAt:new Date().toISOString(),blob:new Blob([raw],{type:'application/pdf'})});
+ }
+ for(const w of lista)w.seduta_programmata=p.seduta;
+ return {lista,allegati};
+}
+async function salvaRefertiLista(allegati){
+ if(!allegati?.length)return;
+ const db=await openOriginalDb();
+ try{
+  await new Promise((resolve,reject)=>{
+   const tx=db.transaction(ORIGINAL_STORE,'readwrite'),st=tx.objectStore(ORIGINAL_STORE);
+   for(const a of allegati){
+    const req=st.get(a.id);
+    req.onsuccess=()=>{if(!req.result)st.put(a)};
+   }
+   tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error('Salvataggio referti interrotto.'));
+  });
+ }finally{db.close()}
+}
+document.getElementById('btnConfermaImport').onclick=async()=>{if(!pendingImportedWorkers.length)return;const fileAttivo=pendingOriginalFile;
+ if(fileAttivo?.allegati){
+  try{
+   for(const a of fileAttivo.allegati){
+    const matches=pendingImportedWorkers.filter(w=>cartellaIdentity(w).nomeKey===a.listaNomeKey);
+    if(matches.length!==1)throw Error('Conferma i dati anagrafici originali per '+a.workerLabel);
+    const w=matches[0];
+    if(a.workerCf&&a.workerCf!==w.codice_fiscale)throw Error('Codice fiscale diverso per '+a.workerLabel);
+   }
+   await salvaRefertiLista(fileAttivo.allegati)
+  }catch(e){alert('Referti non salvati: '+e.message);return}
+  if(fileAttivo!==pendingOriginalFile)return;
+ }
+ if(window.lumenCambiaLista)window.lumenCambiaLista.saveCurrentIntoActive();let sourceMeta=null;try{sourceMeta=await storeOriginalFile(pendingOriginalFile)}catch(err){if(!confirm('Non è stato possibile conservare una copia del file originale su questo dispositivo. Vuoi confermare comunque l’importazione?'))return}workers=pendingImportedWorkers.map(w=>({...w}));rememberWorkersInArchive(workers);if(sourceMeta){try{const activeRaw=lumenStorage.local.getItem('beltrami_v9_sessione_attiva');if(activeRaw){const activeObj=JSON.parse(activeRaw);activeObj.listaOriginale=sourceMeta;activeObj.aggiornata=new Date().toISOString();lumenStorage.local.setItem('beltrami_v9_sessione_attiva',JSON.stringify(activeObj))}}catch(_){}}currentWorkerIndex=-1;attachedSourceName=pendingImportName;pendingImportedWorkers=[];pendingImportName='';pendingOriginalFile=null;renderImportPreview();renderWorkers();if(window.lumenCambiaLista)window.lumenCambiaLista.registerCurrentAsNewList(attachedSourceName);let check=workers.filter(w=>w.da_verificare).length,known=workers.filter(w=>w.archivio_stato==='GIA CONOSCIUTO').length,fresh=workers.filter(w=>w.archivio_stato==='NUOVO LAVORATORE').length,possible=workers.filter(w=>w.archivio_stato==='POSSIBILE CORRISPONDENZA').length;showSaveInfo(check?'warn':'ok','IMPORTAZIONE CONFERMATA','Lavoratori importati: '+workers.length+(fileAttivo?.allegati?'\nReferti in Allegati cartella: '+fileAttivo.allegati.length:'')+'\nGià conosciuti: '+known+'\nNuovi: '+fresh+(possible?'\nPossibili corrispondenze: '+possible:'')+(check?'\nDa verificare: '+check:'\nDati principali senza anomalie evidenti.'));setStatus('LISTA IMPORTATA: '+workers.length+' — GIÀ CONOSCIUTI '+known+' — NUOVI '+fresh+(possible?' — POSSIBILI CORRISPONDENZE '+possible:'')+(check?' — DA VERIFICARE '+check:'')+'.')};
 document.getElementById('btnAnnullaImport').onclick=()=>{pendingImportedWorkers=[];pendingImportName='';pendingOriginalFile=null;renderImportPreview();setStatus('IMPORTAZIONE ANNULLATA. LA LISTA PRECEDENTE NON È STATA MODIFICATA.')};
-document.getElementById('fileLista').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{setStatus('LETTURA LISTA IN CORSO...');const bytes=await f.arrayBuffer();pendingOriginalFile={name:f.name,type:f.type,size:f.size,lastModified:f.lastModified,bytes};let rows,name=f.name.toLowerCase();if(/\.xlsx$/i.test(name))rows=await parseXlsx(bytes);else if(/\.docx$/i.test(name))rows=await parseDocx(bytes);else if(/\.pdf$/i.test(name))rows=await parsePdf(bytes);else rows=parseDelimited(new TextDecoder('utf-8').decode(bytes));let imported=validateImportedWorkers(rowsToWorkers(rows));if(!imported.length)throw new Error('Non sono stati riconosciuti nominativi. Controllare le intestazioni o la struttura della lista.');pendingImportedWorkers=imported;pendingImportName=f.name;renderImportPreview();let check=imported.filter(w=>w.da_verificare).length;showSaveInfo(check?'warn':'ok','ANTEPRIMA PRONTA','File: '+f.name+'\nLavoratori riconosciuti: '+imported.length+(check?'\nDa verificare: '+check:'\nNessuna anomalia evidente.')+'\nControlla i dati e premi CONFERMA E ATTIVA LISTA.');setStatus('ANTEPRIMA IMPORTAZIONE PRONTA: CONTROLLARE E CONFERMARE.')}catch(err){pendingImportedWorkers=[];pendingImportName='';pendingOriginalFile=null;renderImportPreview();showSaveInfo('error','IMPORTAZIONE LISTA NON RIUSCITA',err.message||String(err));setStatus('ERRORE NELLA LETTURA DELLA LISTA.')}finally{e.target.value=''}};
+document.getElementById('fileLista').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{setStatus('LETTURA LISTA IN CORSO...');const bytes=await f.arrayBuffer();pendingOriginalFile={name:f.name,type:f.type,size:f.size,lastModified:f.lastModified,bytes};let rows,imported,name=f.name.toLowerCase();if(name.endsWith('.lumen')){const pack=await leggiListaConReferti(bytes);imported=pack.lista;pendingOriginalFile.allegati=pack.allegati}else if(/\.xlsx$/i.test(name))rows=await parseXlsx(bytes);else if(/\.docx$/i.test(name))rows=await parseDocx(bytes);else if(/\.pdf$/i.test(name))rows=await parsePdf(bytes);else rows=parseDelimited(new TextDecoder('utf-8').decode(bytes));imported=imported||validateImportedWorkers(rowsToWorkers(rows));if(!imported.length)throw new Error('Non sono stati riconosciuti nominativi. Controllare le intestazioni o la struttura della lista.');pendingImportedWorkers=imported;pendingImportName=f.name;renderImportPreview();let check=imported.filter(w=>w.da_verificare).length;showSaveInfo(check?'warn':'ok','ANTEPRIMA PRONTA','File: '+f.name+'\nLavoratori riconosciuti: '+imported.length+(check?'\nDa verificare: '+check:'\nNessuna anomalia evidente.')+'\nControlla i dati e premi CONFERMA E ATTIVA LISTA.');setStatus('ANTEPRIMA IMPORTAZIONE PRONTA: CONTROLLARE E CONFERMARE.')}catch(err){pendingImportedWorkers=[];pendingImportName='';pendingOriginalFile=null;renderImportPreview();showSaveInfo('error','IMPORTAZIONE LISTA NON RIUSCITA',err.message||String(err));setStatus('ERRORE NELLA LETTURA DELLA LISTA.')}finally{e.target.value=''}};
 function ocrRowsFromResult(data){
  const tsv=String(data&&data.tsv||'').trim(),groups=new Map();
  if(tsv){const lines=tsv.split(/\r?\n/),head=lines.shift().split('\t'),at=n=>head.indexOf(n);for(const line of lines){const p=line.split('\t');if(p[at('level')]!=='5')continue;const word=(p.slice(at('text')).join('\t')||'').trim();if(!word)continue;const key=[p[at('page_num')],p[at('block_num')],p[at('par_num')],p[at('line_num')]].join('|'),item={text:word,left:+p[at('left')]||0,width:+p[at('width')]||0,height:+p[at('height')]||0};if(!groups.has(key))groups.set(key,[]);groups.get(key).push(item)}}
@@ -3048,7 +3092,7 @@ input.addEventListener('change',async e=>{
  function identity(data){
   const x=storage.identity(data);
   if(!x.cognome||!x.nome||(!x.cf&&!x.dn&&!lumenStorage.isTest))throw Error('Apri la cartella del lavoratore. Servono cognome, nome e codice fiscale oppure data di nascita.');
-  return {key:api.cartellaId(data),cf:x.cf,name:[data.cognome,data.nome].join(' ').trim(),birth:x.dn,visit:data.data_giudizio||data.data_cartella||''};
+  return {key:api.cartellaId(data),nomeKey:x.nomeKey,cf:x.cf,name:[data.cognome,data.nome].join(' ').trim(),birth:x.dn,visit:data.data_giudizio||data.data_cartella||''};
  }
  function stamp(x){return JSON.stringify([x.key,x.name,x.birth,x.visit])}
  function assertTarget(){
@@ -3103,7 +3147,13 @@ input.addEventListener('change',async e=>{
   }
   article.append(note);note.scrollIntoView({block:'nearest'});
  }
- function isMatch(row,person){return row.kind===kind&&row.workerKey===person.key}
+ function isMatch(row,person){
+  if(row.kind!==kind)return false;
+  if(!row.listaNomeKey)return row.workerKey===person.key;
+  if(row.visit!==person.visit)return false;
+  if(row.workerCf&&person.cf&&row.workerCf!==person.cf)return false;
+  return row.workerKey===person.key||row.listaNomeKey===person.nomeKey;
+ }
  function stato(row){
   if(row.blob instanceof Blob)return row.blob.size>0&&row.blob.size===row.size?{key:'locale',label:'🟢 FILE PRESENTE SU QUESTO DISPOSITIVO'}:{key:'errore',label:'🔴 FILE DA VERIFICARE'};
   if(row.external&&window.lumenExternalAttachments?.valid?.(row.external))return {key:'esterno',label:'🟡 SOLO COLLEGAMENTO · PDF SUL MAC'};
