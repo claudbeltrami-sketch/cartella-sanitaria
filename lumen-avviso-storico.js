@@ -52,6 +52,24 @@
   input.hidden = true;
   dialog.append(input);
 
+  function markListMatches() {
+    for (const row of document.querySelectorAll('#workersBody > tr')) {
+      const [, state, surname, given] = row.cells;
+      if (!state || !surname || !given) continue;
+      state.querySelector('[data-history-count]')?.remove();
+      if (!surname.textContent.trim() || !given.textContent.trim()) continue;
+      const count = index.get(normalize(surname.textContent + given.textContent))?.length;
+      if (!count) continue;
+      const marker = document.createElement('strong');
+      marker.dataset.historyCount = String(count);
+      marker.style.display = 'block';
+      marker.style.color = '#16487a';
+      marker.textContent = 'Storico · ' + count + (count === 1 ? ' riscontro' : ' riscontri');
+      marker.title = 'Possibili visite precedenti. Apri la cartella per verificare.';
+      state.append(marker);
+    }
+  }
+
   function refresh() {
     const surname = document.getElementById('cognome').value.trim();
     const givenName = document.getElementById('nome').value.trim();
@@ -141,6 +159,7 @@
       const replacement = buildIndex(payload);
       localStorage.setItem(storageKey, JSON.stringify(payload));
       index = replacement;
+      markListMatches();
       refresh();
       showMatches();
       status.textContent = 'Indice caricato su questo dispositivo.';
@@ -157,6 +176,8 @@
   } catch {
     // An unavailable or invalid local index can be loaded again from the dialog.
   }
+  document.addEventListener('lumen:lista-rendered', markListMatches);
+  markListMatches();
   bar.addEventListener('lumen:worker-name', refresh);
   refresh();
 })();
