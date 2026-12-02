@@ -71,9 +71,32 @@ function install(){
   const home=document.createElement('div');home.id='lumenManualeHome';home.className='no-print';home.setAttribute('data-html2canvas-ignore','true');
   const a=help('inizio','Manuale operativo');a.textContent='MANUALE';a.classList.add('lumen-manuale-main');a.href=manualUrl;home.append(a);bar.before(home);
  }
- for(const [id,chapter] of Object.entries(links)){const el=document.getElementById(id);if(!el||document.getElementById('manuale-help-'+id))continue;const control=el.matches('input[type=file]')?el.closest('label'):el;if(!control)continue;const a=help(chapter,control.textContent.trim());a.id='manuale-help-'+id;control.after(a)}
+ for(const [id,chapter] of Object.entries(links)){const el=document.getElementById(id);if(!el||document.getElementById('manuale-help-'+id))continue;const control=el.matches('input[type=file]')?el.closest('label'):el;if(!control)continue;const a=help(chapter,control.textContent.trim());a.id='manuale-help-'+id;if (control.parentElement.matches('.toolbar-primary, .tool-buttons')) {
+   const pair=document.createElement('span');
+   pair.className='lumen-command-with-help';
+   control.before(pair);
+   pair.append(control,a);
+  } else {
+   control.after(a);
+  }}
 }
-const style=document.createElement('style');style.textContent='dialog.lumen-manual-dialog[open]{display:flex;flex-direction:column;position:fixed;inset:0;width:min(100%,1000px);max-width:100%;height:94vh;height:94dvh;max-height:100%;padding:0;border:1px solid #8799a0;margin:auto;background:white}.lumen-manual-dialog::backdrop{background:#0008}.lumen-manual-dialog>button{flex:none;align-self:flex-end;margin:5px 10px;min-height:44px;background:#245d38;color:white;padding:8px 14px}.lumen-manual-dialog>iframe{width:100%;min-height:0;flex:1;border:0}#lumenManualeHome{max-width:980px;margin:6px auto;display:flex;justify-content:flex-end}.lumen-manuale-help{display:inline-flex!important;align-items:center;justify-content:center;min-height:36px;min-width:36px;padding:4px 10px;margin:3px;border:1px solid #6c8495;border-radius:7px;background:#fff;color:#245d38!important;text-decoration:none;font:700 15px system-ui;vertical-align:middle;flex:0 0 auto}.lumen-manuale-main{padding:9px 18px;font-size:16px;background:#245d38;color:#fff!important}@media print{#lumenManualeHome,.lumen-manuale-help{display:none!important}}';document.head.append(style);
+const style=document.createElement('style');style.textContent='dialog.lumen-manual-dialog[open]{display:flex;flex-direction:column;position:fixed;inset:0;width:min(100%,1000px);max-width:100%;height:94vh;height:94dvh;max-height:100%;padding:0;border:1px solid #8799a0;margin:auto;background:white}.lumen-manual-dialog::backdrop{background:#0008}.lumen-manual-dialog>button{flex:none;align-self:flex-end;margin:5px 10px;min-height:44px;background:#245d38;color:white;padding:8px 14px}.lumen-manual-dialog>iframe{width:100%;min-height:0;flex:1;border:0}#lumenManualeHome{max-width:980px;margin:6px auto;display:flex;justify-content:flex-end}.lumen-manuale-help{display:inline-flex!important;align-items:center;justify-content:center;min-height:36px;min-width:36px;padding:4px 10px;margin:3px;border:1px solid #6c8495;border-radius:7px;background:#fff;color:#245d38!important;text-decoration:none;font:700 15px system-ui;vertical-align:middle;flex:0 0 auto}.lumen-manuale-main{padding:9px 18px;font-size:16px;background:#245d38;color:#fff!important}@media print{#lumenManualeHome,.lumen-manuale-help{display:none!important}}';style.textContent += `
+@media screen {
+  .lumen-manuale-help:not(.lumen-manuale-main) {
+    box-sizing:border-box; width:20px; min-width:20px; height:20px; min-height:20px;
+    padding:0; margin:0 2px; border-radius:50%; font-size:12px; line-height:1;
+    align-self:center; justify-self:start;
+  }
+  .lumen-command-with-help {display:flex; align-items:stretch; gap:2px; min-width:0}
+  .lumen-command-with-help > :first-child {flex:1; min-width:0}
+  #mainToolbar .lumen-command-with-help > button {min-height:38px; padding:6px; font-size:12px; line-height:1.15}
+  #toolbarExtra .tool-buttons > .lumen-command-with-help {flex:1 1 150px}
+  @media(pointer:coarse) {
+    .lumen-manuale-help:not(.lumen-manuale-main) {width:24px;min-width:24px;height:24px;min-height:24px}
+  }
+}
+`;
+document.head.append(style);
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(install,0),{once:true});else setTimeout(install,0);
 window.addEventListener('load',install,{once:true});
 })();
