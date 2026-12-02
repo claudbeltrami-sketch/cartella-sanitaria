@@ -535,6 +535,7 @@ h1{font-size:20px;text-align:center;margin:0 0 2px}h2{font-size:14px;text-align:
 <section class="list-panel" id="listPanel">
  <h3>LISTA LAVORATORI</h3>
  <div class="list-actions">
+  <label class="file-label success">CARICA LISTA CON REFERTI<input type="file" id="fileSedutaReferti" accept=".json,.lumen,application/json"></label><span id="sedutaRefertiStatus" role="status"></span>
   <label class="file-label success">1. SCEGLI FILE LISTA<input type="file" id="fileLista" accept=".xlsx,.csv,.tsv,.pdf,.docx,text/csv,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
  </div>
  <div class="list-actions" id="lumenOtherListActions">
@@ -2282,6 +2283,13 @@ document.getElementById('btnSalvaLista').onclick=()=>{let blob=new Blob([JSON.st
 try{let d=JSON.parse(lumenStorage.local.getItem('beltrami_workers_v8')||'null');if(d&&Array.isArray(d.workers)){workers=d.workers;currentWorkerIndex=d.currentWorkerIndex??-1;attachedSourceName=d.attachedSourceName||'';renderWorkers()}}catch(_){}
 
 window.lumenListaParser={parseXlsx,parseDocx,parsePdf,parseDelimited,rowsToWorkers};
+window.lumenRefertiLista={
+  readRows:rowsToWorkers,
+  date:lumenDataSedutaLista,
+  workers:()=>workers,
+  visible:()=>{const q=norm(document.getElementById('workerSearch').value);return workers.filter(w=>!q||norm([w.cognome,w.nome,w.codice_fiscale].join(' ')).includes(q))},
+  preview:(roster,date)=>{pendingImportedWorkers=validateImportedWorkers(roster);pendingOriginalFile=null;pendingImportName='Lista '+date.split('-').reverse().join('-')+' con referti';renderImportPreview()}
+};
 window.lumenAllegatiStorage={open:openOriginalDb,store:ORIGINAL_STORE,list:()=>readAllFromDb(openOriginalDb,ORIGINAL_STORE),identity:cartellaIdentity};
 window.lumenArchiveVisitsApi={list:(query='')=>listCartelleArchive(query),getFilter:()=>archiveActiveQuery,getRoleFilters:()=>({...archiveActiveRoles})};
 window.lumenImportCartelleStorage={open:openCartelleDb,store:CARTELLE_STORE,identity:cartellaIdentity,id:cartellaId,validCF:cf=>/^[0-9]{11}$/.test(cf)||cf.length===16&&controlChar(cf.slice(0,15))===cf[15],calculateCF:calculateCFData};
@@ -3048,7 +3056,7 @@ input.addEventListener('change',async e=>{
  function identity(data){
   const x=storage.identity(data);
   if(!x.cognome||!x.nome||(!x.cf&&!x.dn&&!lumenStorage.isTest))throw Error('Apri la cartella del lavoratore. Servono cognome, nome e codice fiscale oppure data di nascita.');
-  return {key:api.cartellaId(data),cf:x.cf,name:[data.cognome,data.nome].join(' ').trim(),birth:x.dn,visit:data.data_giudizio||data.data_cartella||''};
+  return {key:api.cartellaId(data),token:x.nomeKey,cf:x.cf,name:[data.cognome,data.nome].join(' ').trim(),birth:x.dn,visit:data.data_giudizio||data.data_cartella||''};
  }
  function stamp(x){return JSON.stringify([x.key,x.name,x.birth,x.visit])}
  function assertTarget(){
@@ -3103,7 +3111,96 @@ input.addEventListener('change',async e=>{
   }
   article.append(note);note.scrollIntoView({block:'nearest'});
  }
- function isMatch(row,person){return row.kind===kind&&row.workerKey===person.key}
+ // Referti preparati prima della visita. I PDF restano nello stesso archivio degli allegati.
+ const reportInput=$('fileSedutaReferti'),sessionList=window.lumenRefertiLista;
+ const reportPrefix='ATT_SEDUTA_';
+ let reportRows=[];
+ function personToken(worker){
+  const id=storage.identity(worker);
+  return id.cognome && id.nome && /^\d{4}-\d{2}-\d{2}$/.test(id.dn) ? id.nomeKey : '';
+ }
+ function listReports(worker){
+  const token=personToken(worker),date=sessionList.date();
+  if(!token || sessionList.workers().filter(w=>personToken(w)===token).length!==1)return [];
+  return reportRows.filter(r=>r.reportPerson===token && r.visit===date && (!r.workerCf || !worker.codice_fiscale || storage.identity(worker).cf===r.workerCf));
+ }
+ function decorateRows(){
+  const visible=sessionList.visible();
+  Array.from($('workersBody').rows).forEach((row,i)=>{
+   row.querySelectorAll('.seduta-referto').forEach(el=>el.remove());
+   if(!visible[i])return;
+   for(const [j,rec] of listReports(visible[i]).entries()){
+    const b=document.createElement('button');b.type='button';b.className='secondary seduta-referto';
+    b.textContent='REFERTO '+(j+1);
+    b.onclick=async()=>{try{
+     const db=await storage.open();
+     try{
+      const saved=await new Promise((ok,fail)=>{const req=db.transaction(storage.store).objectStore(storage.store).get(rec.id);req.onsuccess=()=>ok(req.result);req.onerror=()=>fail(req.error)});
+      if(!saved)throw Error('Referto non presente sul dispositivo.');
+      const blob=saved.blob || await window.lumenExternalAttachments?.getBlobForViewing(saved);
+      if(!blob)throw Error('PDF non disponibile.');
+      previewDocument(blob,saved);
+     }finally{db.close()}
+    }catch(error){alert(error.message)}};
+    row.lastElementChild.append(b);
+   }
+  });
+ }
+ async function refreshReports(){
+  const db=await storage.open();
+  try{
+   reportRows=await new Promise((ok,fail)=>{
+    const rows=[],req=db.transaction(storage.store).objectStore(storage.store).openCursor(IDBKeyRange.bound(reportPrefix,reportPrefix+'\uffff'));
+    req.onsuccess=()=>{const cursor=req.result;if(!cursor){ok(rows);return}
+     const {id,reportPerson,visit,workerCf}=cursor.value;rows.push({id,reportPerson,visit,workerCf});cursor.continue()};
+    req.onerror=()=>fail(req.error);
+   });
+   decorateRows();
+  }finally{db.close()}
+ }
+ document.addEventListener('lumen:lista-rendered',decorateRows);
+ refreshReports().catch(()=>{});
+ reportInput.onchange=async()=>{
+  const file=reportInput.files[0];if(!file)return;
+  reportInput.value='';reportInput.disabled=true;
+  try{
+   const pack=JSON.parse(await file.text());
+   if(pack.formato!=='LUMEN_LISTA_REFERTI_V1'||!Array.isArray(pack.righe)||!pack.referti?.length||!/^\d{4}-\d{2}-\d{2}$/.test(pack.seduta))throw Error('Pacchetto lista e referti non riconosciuto.');
+   const roster=sessionList.readRows(pack.righe),rows=[];
+   for(const item of pack.referti){
+    const token=personToken(item),matches=roster.filter(w=>personToken(w)===token);
+    if(!token||matches.length!==1)throw Error('Abbinamento anagrafico non univoco: '+item.file);
+    const worker=matches[0],bytes=Uint8Array.from(atob(item.pdf),c=>c.charCodeAt(0));
+    const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+    if(hash!==item.sha256 || new TextDecoder().decode(bytes.subarray(0,5))!=='%PDF-')throw Error('Verifica PDF fallita: '+item.file);
+    const key=api.cartellaId(worker);
+    rows.push({id:reportPrefix+pack.seduta+'_'+key+'_'+hash,kind,workerKey:key,reportPerson:token,workerLabel:[worker.cognome,worker.nome].join(' '),workerCf:storage.identity(worker).cf,workerBirth:worker.data_nascita,visit:pack.seduta,documentDate:'',name:item.file,type:'application/pdf',size:bytes.length,blob:new Blob([bytes],{type:'application/pdf'}),hash,note:'Referto per la seduta',savedAt:new Date().toISOString(),...(lumenStorage.isTest?{lumen_prova:true}:{})});
+   }
+   const db=await storage.open();let added=0;
+   try{await new Promise((ok,fail)=>{
+    const tx=db.transaction(storage.store,'readwrite'),st=tx.objectStore(storage.store);
+    tx.oncomplete=ok;tx.onabort=()=>fail(tx.error||Error('Salvataggio annullato'));
+    for(const row of new Map(rows.map(r=>[r.id,r])).values()){
+     const req=st.getKey(row.id);req.onsuccess=()=>{if(req.result===undefined){st.add(row);added++}};
+    }
+   })}finally{db.close()}
+   const summary=rows.length+' PDF verificati · '+added+' nuovi · '+(rows.length-added)+' già presenti.';
+   await refreshReports();
+   const sameList=sessionList.date()===pack.seduta && roster.length===sessionList.workers().length && roster.every(w=>sessionList.workers().some(v=>v.cognome===w.cognome&&v.nome===w.nome&&w.data_nascita===v.data_nascita));
+   if(!sameList){
+    sessionList.preview(roster,pack.seduta);
+   }
+   const info=summary+(sameList?' Referti disponibili nella lista attiva.':' Per aprire la lista di '+roster.length+' lavoratori premi CONFERMA E ATTIVA LISTA.');
+   $('sedutaRefertiStatus').textContent=info;api.setStatus(info);
+  }catch(e){$('sedutaRefertiStatus').textContent='Importazione: '+e.message;alert(e.message)}
+  finally{reportInput.disabled=false}
+ };
+
+ function isMatch(row,person){
+  if(row.kind!==kind)return false;
+  if(row.workerKey===person.key)return true;
+  return !!row.reportPerson && !row.workerCf && row.reportPerson===person.token;
+ }
  function stato(row){
   if(row.blob instanceof Blob)return row.blob.size>0&&row.blob.size===row.size?{key:'locale',label:'🟢 FILE PRESENTE SU QUESTO DISPOSITIVO'}:{key:'errore',label:'🔴 FILE DA VERIFICARE'};
   if(row.external&&window.lumenExternalAttachments?.valid?.(row.external))return {key:'esterno',label:'🟡 SOLO COLLEGAMENTO · PDF SUL MAC'};
