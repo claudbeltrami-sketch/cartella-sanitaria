@@ -11,7 +11,7 @@
 <meta http-equiv="Expires" content="0">
 <meta name="lumen-list-build" content="20261012-lista-sessione-v19">
 <meta name="lumen-external-pdf-build" content="20261014-mac-2">
-<meta name="lumen-build" content="20261202-manuale-4">
+<meta name="lumen-build" content="20261203-barra-backup-1">
 <script src="prova-storage.js?v=20261108-prova-multicartella-1"></script>
 <script src="ruoli-azienda.js?v=20261007-1"></script>
 <script>
@@ -1650,7 +1650,6 @@ function revealBackupPanel(){
 function openBackupSaveDialog(mode){
  const overlay=revealBackupPanel(),dialog=overlay;
  overlay.dataset.active='true';overlay.dataset.mode=mode;
- document.getElementById('mainToolbar').style.position='relative';
  const prepare=document.getElementById('btnBackupInPagina');prepare.disabled=true;prepare.textContent='PREPARAZIONE IN CORSO…';
  requestAnimationFrame(()=>overlay.scrollIntoView({block:'start'}));
  const title=dialog.querySelector('#lumenBackupTitle'),message=dialog.querySelector('#lumenBackupMessage'),share=dialog.querySelector('#lumenBackupShare'),download=dialog.querySelector('#lumenBackupDownload');
@@ -4174,6 +4173,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 @media screen{
  #lumenWorkerIdentity:not([hidden]){display:flex;position:sticky;top:0;z-index:22;max-width:980px;margin:0 auto 8px;padding:9px 14px;border:2px solid #1f5f99;border-radius:8px;background:#fff;color:#173f61;font:700 16px/1.35 Arial,sans-serif;overflow-wrap:anywhere}
  body.lumen-worker-visible #mainToolbar{top:var(--lumen-worker-height,48px)}
+ body:has(#lumenBackupOverlay:not([hidden])) #mainToolbar{position:relative;top:auto}
  #lumenWorkerIdentity{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px}
  #lumenWorkerIdentity[hidden]{display:none}
  #lumenCurrentDateTime,#lumenSessionDate{white-space:nowrap;font-variant-numeric:tabular-nums;padding:2px 7px;border:1px solid #b6cce0;border-radius:5px;background:#f7f8fa}
@@ -4493,6 +4493,6 @@ const css=document.createElement('style');css.textContent='.lumen-pathological-h
  }).catch(error=>console.warn('LUMEN: recupero attività aziendali non disponibile',error));
 })();
 </script>
-<script src="lumen-manuale.js?v=20261202-4"></script>
+<script src="lumen-manuale.js?v=20261203-1"></script>
 </body></html>
 
