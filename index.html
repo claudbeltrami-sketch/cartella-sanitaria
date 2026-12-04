@@ -3197,6 +3197,7 @@ input.addEventListener('change',async e=>{
 
  function isMatch(row,person){
   if(row.kind!==kind)return false;
+  if(row.reportPerson && (row.visit!==person.visit || row.reportPerson!==person.token || (row.workerCf && person.cf!==row.workerCf)))return false;
   if(row.workerKey===person.key)return true;
   return !!row.reportPerson && !row.workerCf && row.reportPerson===person.token;
  }
@@ -3345,10 +3346,50 @@ input.addEventListener('change',async e=>{
   const text=norm([row.name,row.note].join(' '));
   return /\b(?:ORIGINALE CARTELLA FIRMATA|CARTELLA CARTACEA ORIGINALE FIRMATA|ORIGINALE CARTACEO FIRMATO)\b/.test(text);
  }
+ // A list may precede the assignment of the fiscal code at the visit.
+ async function bindSessionReports(files){
+  const pending=files.filter(r=>r.kind==='allegato_cartella_v1' && r.reportPerson &&
+   !r.workerCf && r.workerKey==='ANAG_'+r.reportPerson && r.visit);
+  if(!pending.length)return;
+  const charts=await window.lumenArchiveVisitsApi.list();
+  const byPersonVisit=new Map();
+  for(const rec of charts){
+   const d=rec.data||{},visit=date(d.data_giudizio||d.data_cartella);
+   const person=window.lumenAllegatiStorage.identity(d);
+   if(!visit||!person.cognome||!person.nome||!person.dn)continue;
+   const key=JSON.stringify([visit,person.nomeKey]);
+   byPersonVisit.set(key,byPersonVisit.has(key)?null:rec);
+  }
+  const changes=[];
+  for(const row of pending){
+   const rec=byPersonVisit.get(JSON.stringify([date(row.visit),row.reportPerson]));
+   const code=cf(rec?.data?.codice_fiscale);
+   if(code && rec.id==='CF_'+code && (!rec.cf||cf(rec.cf)===code))changes.push({row,rec,code});
+  }
+  if(!changes.length)return;
+  const storage=window.lumenAllegatiStorage,db=await storage.open();
+  try{
+   await new Promise((ok,fail)=>{
+    const tx=db.transaction(storage.store,'readwrite'),st=tx.objectStore(storage.store);
+    tx.oncomplete=ok;tx.onabort=()=>fail(tx.error||Error('Associazione referti interrotta'));
+    for(const {row,rec,code} of changes){
+     const req=st.get(row.id);
+     req.onsuccess=()=>{
+      const current=req.result;
+      if(!current||current.hash!==row.hash||current.visit!==row.visit||current.reportPerson!==row.reportPerson)return;
+      if(current.workerKey===row.workerKey && !current.workerCf){
+       current.workerKey=rec.id;current.workerCf=code;st.put(current);
+      }
+      row.workerKey=current.workerKey;row.workerCf=current.workerCf;
+     };
+    }
+   });
+  }finally{db.close()}
+ }
  async function statuses(records){
   records.forEach(r=>recordsById.set(r.id,r));
   let attachments,verified,scans;
-  try{const all=await window.lumenAllegatiStorage.list();scans=new Map(all.filter(r=>r.kind==='referti_scan_v1').map(r=>[r.id,r]));attachments=all.filter(r=>r.kind==='allegato_cartella_v1'&&!nonReferto(r));verified=new Map(all.filter(r=>r.kind==='referti_verifica_v1').map(r=>[r.id,r]));
+  try{const all=await window.lumenAllegatiStorage.list();await bindSessionReports(all);scans=new Map(all.filter(r=>r.kind==='referti_scan_v1').map(r=>[r.id,r]));attachments=all.filter(r=>r.kind==='allegato_cartella_v1'&&!nonReferto(r));verified=new Map(all.filter(r=>r.kind==='referti_verifica_v1').map(r=>[r.id,r]));
    const originals=all.filter(r=>r.kind==='allegato_cartella_v1'&&(nonReferto(r)||r.storicoCartaceo?.tipo==='cartella_storica_originale_v1'));
    records.forEach(rec=>originalsById.set(rec.id,originals.filter(row=>matchesOriginal(row,rec))));
   }
@@ -4493,6 +4534,6 @@ const css=document.createElement('style');css.textContent='.lumen-pathological-h
  }).catch(error=>console.warn('LUMEN: recupero attività aziendali non disponibile',error));
 })();
 </script>
-<script src="lumen-manuale.js?v=20261203-1"></script>
+<script src="lumen-manuale.js?v=20261204-1"></script>
 </body></html>
 
