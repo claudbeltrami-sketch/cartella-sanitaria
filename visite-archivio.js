@@ -224,3 +224,40 @@
  api.selectDate=visits;api.selectPeriod=visitsInPeriod;api.createListPdf=listPdf;
  lock(false);
 })();
+
+// Recover the original image only from an otherwise identical archived visit.
+(() => {
+ 'use strict';
+ const day='2026-11-18';
+ // SHA-256 of each original document paired with its signature.
+ const approved=new Set('099815ee6ece1ecfcd88fc58dfbbdb615423f8ff6863962b5f88fe06215ecea8.0d94a60484cf652df25a43fcb94ba3c02af5c71ab352edd2faad25db87c012b6.2a1f73f4aa3f80c5e7f512d4716259904e293e2d128b2f366106713ca88e8c96.2eeb76ba08ca59aa0b2cb735153e952378416180160c1e1cd334d2de8935aa3b.369f4358b42b66cf24e5ad5fdb6dc7224e7cfe42e13f73b2c9cb045dc5e46fdc.3e7bb813daf30a9ee2e719bae947d7440bf4f6663f7e6de106b76c7ccec6fa2c.4ad7a71986929fbcecd738adf6f7cb1f60bdc06350d341d027d67396cd7b0971.5508d5218b60175b99b9368c420ba254b85bad4ec41d92e25a8a73da00b9205c.9b17a936c783183f33a30b7ba3d564cf4f1dd0f23105f7c5faaf1f9db0a1ecc2.9f10bc87c0277eb1da697fb9012c6d81f767ea3e9a984749532406948be50610.ab271f303016634b5585525afeafbc5e45fd2b276209110d7ee5cd63b8859a90.b59af994d152cc3a5fc43a135a440fcd4ef20449a79748ca03d4f46e57fc740c.e752a9bc4eb9f570607903b2dd8764f862c68f9ca5ed6329ec55e11685da46af.ee2f209e486f2be1a29e4908b65206a0fb323e4047d64348e67eb609c0f499d9.ee48618fbdc480d89919e20cc44e670107503c684b80b3378cc12130db385ecf.fd3683e6308db18ccc726fff0008960dc2982702ff12ab02a7e0b41d5312ee0a'.split('.'));
+ const api=window.lumenBatchCertApi;
+ const field='firma_lavoratore_png';
+ const stable=(key,value)=>value && typeof value==='object' && !Array.isArray(value)
+   ?Object.fromEntries(Object.keys(value).sort().map(k=>[k,value[k]])):value;
+ function snapshot(data){
+  const copy={...data};delete copy[field];return JSON.stringify(copy,stable);
+ }
+ document.addEventListener('lumen:cartella-applied',async event=>{
+  const data=event.detail;
+  if(!data || data[field] || !data.codice_fiscale || data.data_cartella!==day || data.data_giudizio!==day || data.datore_lavoro?.trim().toUpperCase()!=='ISPETTORATO DEL LAVORO DI FROSINONE')return;
+  const token=api.selectionVersion(),form=snapshot(api.collect()),source=snapshot(data);
+  try{
+   const record=await api.getCartellaRecord(api.cartellaId(data));
+   if(!record || api.selectionVersion()!==token)return;
+   const candidates=new Set([record.data,...(record.history||[]).map(item=>item.data)]
+    .map(version=>version?.[field]).filter(value=>typeof value==='string' && value.startsWith('data:image/png;base64,')));
+   let src='';
+   for(const candidate of candidates){
+    const encoded=new TextEncoder().encode(JSON.stringify([source,candidate]));
+    const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',encoded));
+    const hash=Array.from(digest,byte=>byte.toString(16).padStart(2,'0')).join('');
+    if(approved.has(hash)){src=candidate;break;}
+   }
+   if(!src)return;
+   const img=new Image();img.src=src;await img.decode();
+   const current=api.collect();
+   if(api.selectionVersion()===token && !current[field] && snapshot(current)===form)api.useWorkerSignature(src);
+  }catch(error){console.warn('LUMEN: lettura della firma archiviata non riuscita',error.name);}
+ });
+})();
