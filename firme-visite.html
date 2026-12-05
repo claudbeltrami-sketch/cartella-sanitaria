@@ -12,6 +12,9 @@ img{display:block;width:100%;height:6rem;object-fit:contain}label,input{display:
 <h1>Firme delle visite</h1>
 <label>Data della visita <input id="giorno" type="date"></label>
 <p id="sede"></p><p id="esito" role="status">Lettura dell’archivio locale…</p>
+<section id="recupero" hidden><button id="locale">Recupera firme dalle versioni locali</button>
+<label id="daFile" hidden>Seleziona il backup con le firme per recuperare solo quelle mancanti
+<input id="backup" type="file" accept=".json,application/json"></label><p id="risultato" role="status"></p></section>
 <main id="elenco"></main>
 <script>
 'use strict';
@@ -62,9 +65,68 @@ async function mostra(){
    try{await img.decode();nota.textContent='Presa visione il lavoratore';scheda.append(img);presenti++}
    catch(e){nota.textContent='Immagine della firma illeggibile.'}
   }));
+  if(corrente===revisione)document.querySelector('#recupero').hidden=presenti===righe.length;
   if(corrente===revisione)esito.textContent=righe.length?presenti+' firme leggibili su '+righe.length+' cartelle.':'Nessuna cartella trovata per questa selezione in questo browser.';
  }catch(e){if(corrente===revisione)esito.textContent=e.message}
 }
+// Match the complete visit before copying its original signature.
+function ordina(v){
+ if(Array.isArray(v))return v.map(ordina);
+ if(v && typeof v==='object')return Object.fromEntries(Object.keys(v).sort().map(k=>[k,ordina(v[k])]));
+ return v;
+}
+function chiave(d){
+ if(!d || !d.codice_fiscale || !d.data_cartella || !d.datore_lavoro)return '';
+ const {firma_lavoratore_png,...visita}=d;
+ return JSON.stringify(ordina(visita));
+}
+function selezionata(d){
+ return d && (d.data_giudizio||d.data_cartella)===giorno.value && (!azienda||String(d.datore_lavoro||'').toUpperCase().includes(azienda));
+}
+async function recupera(file){
+ const nota=document.querySelector('#risultato'), pulsante=document.querySelector('#locale'), input=document.querySelector('#backup');
+ pulsante.disabled=input.disabled=giorno.disabled=true;
+ let db;
+ try{
+  const esterne=file?JSON.parse(await file.text())?.contenuto?.cartelle:[];
+  if(!Array.isArray(esterne))throw Error('Scegli un backup LUMEN contenente le cartelle.');
+  db=await new Promise((ok,no)=>{const a=indexedDB.open('beltrami_cartelle_db_v1');a.onupgradeneeded=()=>a.transaction.abort();a.onerror=()=>no(a.error);a.onsuccess=()=>ok(a.result)});
+  const locali=await new Promise((ok,no)=>{const a=db.transaction('cartelle').objectStore('cartelle').getAll();a.onerror=()=>no(a.error);a.onsuccess=()=>ok(a.result)});
+  const firme=new Map();
+  for(const r of [...locali,...esterne]){
+   for(const d of [r.data,...(r.history||[]).map(h=>h.data)]){
+    if(!selezionata(d)||!/^data:image\/png;base64,/.test(d.firma_lavoratore_png||''))continue;
+    const k=chiave(d);if(!k)continue;
+    if(!firme.has(k))firme.set(k,new Set());
+    firme.get(k).add(d.firma_lavoratore_png);
+   }
+  }
+  const valide=new Map();
+  for(const [k,insieme] of firme){
+   if(insieme.size!==1)continue;
+   const [src]=insieme,img=new Image();img.src=src;
+   try{await img.decode();valide.set(k,src)}catch{}
+  }
+  let n=0;
+  await new Promise((ok,no)=>{
+   const tx=db.transaction('cartelle','readwrite'),a=tx.objectStore('cartelle').openCursor();
+   a.onsuccess=()=>{const cur=a.result;if(!cur)return;
+    const r=cur.value,d=r.data;
+    if(selezionata(d)&&!d.firma_lavoratore_png){
+     const src=valide.get(chiave(d));if(src){d.firma_lavoratore_png=src;cur.update(r);n++}
+    }
+    cur.continue();
+   };
+   tx.oncomplete=ok;tx.onabort=()=>no(tx.error||Error('Salvataggio interrotto.'));
+  });
+  await mostra();
+  nota.textContent='Firme recuperate: '+n+'.';
+  document.querySelector('#daFile').hidden=false;
+ }catch(e){nota.textContent=e.message;document.querySelector('#daFile').hidden=false}
+ finally{db?.close();pulsante.disabled=input.disabled=giorno.disabled=false;input.value=''}
+}
+document.querySelector('#locale').onclick=()=>recupera(null);
+document.querySelector('#backup').onchange=e=>{if(e.target.files[0])recupera(e.target.files[0])};
 giorno.addEventListener('change',mostra);mostra();
 </script>
 </html>
