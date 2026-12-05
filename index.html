@@ -679,7 +679,7 @@ h1{font-size:20px;text-align:center;margin:0 0 2px}h2{font-size:14px;text-align:
 <section class="page">
 <div class="section-title">1. ANAMNESI LAVORATIVA</div><div class="field lines"><textarea id="anamnesi_lavorativa" data-upper></textarea></div>
 <div class="checks"><label class="check">Esposizioni precedenti: <input type="checkbox" id="esposizioni_no">No</label><label class="check"><input type="checkbox" id="esposizioni_si">Sì</label></div>
-<div class="section-title">2. ANAMNESI FAMILIARE</div><div class="field lines"><textarea id="anamnesi_familiare" data-upper></textarea></div>
+<div class="section-title">2. ANAMNESI FAMILIARE</div><button type="button" class="family-open">Componi anamnesi familiare ▾</button><div class="field lines"><textarea id="anamnesi_familiare" data-upper></textarea></div>
 <div class="section-title">3. ANAMNESI PERSONALE</div>
 <div class="checks three"><label class="check"><input type="checkbox" id="fumatore">Fumatore</label><label class="check"><input type="checkbox" id="ex_fumatore">Ex fumatore</label><label class="check"><input type="checkbox" id="non_fumatore">Non fumatore</label><label class="check"><input type="checkbox" id="sigaretta_elettronica">Sigaretta elettronica</label></div>
 <div class="row3"><div class="field"><label>Sigarette/die</label><input id="sigarette_die" inputmode="numeric"></div><div class="field"><label>Anni di fumo</label><input id="anni_fumo" inputmode="numeric"></div><div class="field"><label>Ex fumatore da</label><input id="ex_fumatore_da" data-upper placeholder="ANNO O PERIODO"></div></div>
@@ -4608,6 +4608,89 @@ document.querySelector('.clinical-page').addEventListener('click', event => {
  field.dispatchEvent(new Event('change', {bubbles:true}));
  field.focus();
 });
+</script>
+<style>
+.family-open{margin:2px 0 6px}
+#familyEditor{box-sizing:border-box;width:min(34rem,94vw);max-height:85vh;overflow:auto;border:1px solid #7691a7;border-radius:10px;padding:16px}
+#familyEditor h3{margin:0 0 12px}
+#familyEditor label{display:block;font-weight:600;margin:8px 0}
+#familyEditor :is(select,input,textarea){display:block;width:100%;box-sizing:border-box;font:normal 16px/1.35 Arial,sans-serif;padding:6px;margin-top:3px}
+#familyEditor fieldset{margin:10px 0;padding:8px;border:1px solid #bcc8d0}
+#familyEditor [hidden]{display:none!important}
+#familyEditor .family-actions{display:flex;flex-wrap:wrap;gap:8px}
+@media print{.family-open,#familyEditor{display:none!important}}
+</style>
+<dialog id="familyEditor" aria-labelledby="familyTitle"><h3 id="familyTitle">Componi anamnesi familiare</h3>
+<label>Genitori<select data-mode><option value="joint">Insieme</option><option value="split">Padre e madre separatamente</option></select></label>
+<div data-parents></div><div data-siblings></div>
+<button type="button" data-add>Aggiungi fratelli / sorelle</button>
+<label>Frase da inserire<textarea rows="3" data-preview></textarea></label>
+<div class="family-actions"><button type="button" data-save>Aggiungi all’anamnesi</button><button type="button" data-close>Annulla</button></div></dialog>
+<script>
+(()=>{
+ const dialog=document.getElementById('familyEditor'),field=document.getElementById('anamnesi_familiare');
+ const mode=dialog.querySelector('[data-mode]'),parents=dialog.querySelector('[data-parents]'),siblings=dialog.querySelector('[data-siblings]'),preview=dialog.querySelector('[data-preview]'),save=dialog.querySelector('[data-save]');
+ function control(label,element){
+  const wrapper=document.createElement('label');
+  wrapper.append(label,element);
+  return wrapper;
+ }
+ function choice(entries){
+  const select=document.createElement('select');
+  for(const [value,title] of entries)select.add(new Option(title,value));
+  return select;
+ }
+ function relative(title,dead){
+  const row=document.createElement('fieldset');
+  const legend=document.createElement('legend');legend.textContent=title;row.append(legend);
+  const state=choice([['','Scegli, se pertinente'],['in ABS','In ABS (apparente buona salute)'],[dead,dead],['altro','Altra condizione']]);
+  state.dataset.state='';
+  const note=document.createElement('input');note.dataset.note='';
+  row.append(control('Condizione',state),control('Dettagli facoltativi',note));
+  return row;
+ }
+ function renderParents(){
+  parents.replaceChildren(...(mode.value==='joint'?[relative('Genitori','deceduti')]:[relative('Padre','deceduto'),relative('Madre','deceduta')]));
+ }
+ function refresh(){
+  const parts=[];
+  for(const row of dialog.querySelectorAll('fieldset')){
+   const state=row.querySelector('[data-state]').value,note=row.querySelector('[data-note]').value.trim();
+   const num=row.querySelector('[data-num]');
+   let who=row.querySelector('legend').textContent;
+   if(num){
+    if(num.value===''||!num.validity.valid)continue;
+    const type=row.querySelector('[data-type]').value;
+    const names={germani:['germano','germani','Nessun fratello o sorella'],fratelli:['fratello','fratelli','Nessun fratello'],sorelle:['sorella','sorelle','Nessuna sorella']}[type];
+    if(num.valueAsNumber===0){parts.push(names[2]);continue}
+    who=num.value+' '+names[num.valueAsNumber===1?0:1];
+   } else if((!state||state==='altro')&&!note)continue;
+   let condition=state==='altro'?'':state;
+   if(num&&condition==='deceduti'){
+    const female=row.querySelector('[data-type]').value==='sorelle';
+    condition=num.valueAsNumber===1?(female?'deceduta':'deceduto'):(female?'decedute':'deceduti');
+   }
+   parts.push([who,condition].filter(Boolean).join(' ')+(note?(condition?', ':' ')+note:''));
+  }
+  preview.value=parts.map(p=>p.replace(/[.\s]+$/,'')+'.').join(' ');save.disabled=!preview.value.trim();
+ }
+ dialog.querySelector('[data-add]').onclick=()=>{
+  const row=relative('Fratelli e sorelle','deceduti');
+  const type=choice([['germani','Germani (fratelli e sorelle)'],['fratelli','Fratelli'],['sorelle','Sorelle']]);type.dataset.type='';
+  const num=document.createElement('input');num.type='number';num.min='0';num.step='1';num.dataset.num='';
+  row.querySelector('legend').after(control('Gruppo',type),control('Numero',num));
+  const remove=document.createElement('button');remove.type='button';remove.textContent='Rimuovi gruppo';remove.onclick=()=>{row.remove();refresh()};row.append(remove);siblings.append(row);num.focus();
+ };
+ mode.onchange=()=>{renderParents();refresh()};
+ dialog.addEventListener('input',e=>{if(e.target===preview)save.disabled=!preview.value.trim();else refresh()});
+ document.querySelector('.family-open').onclick=()=>{mode.value='joint';renderParents();siblings.replaceChildren();refresh();dialog.showModal()};
+ dialog.querySelector('[data-close]').onclick=()=>dialog.close();
+ save.onclick=()=>{
+  if(!preview.value.trim()||field.disabled||field.readOnly)return;
+  field.value=[field.value.trimEnd(),preview.value.trim().toLocaleUpperCase('it')].filter(Boolean).join('\n');
+  field.dispatchEvent(new Event('input',{bubbles:true}));field.dispatchEvent(new Event('change',{bubbles:true}));dialog.close();
+ };
+})();
 </script>
 </body></html>
 
