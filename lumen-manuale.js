@@ -34,7 +34,7 @@ if (document.getElementById('book') && document.getElementById('toc')) {
   showCurrentCommands().catch(() => {});
   return;
 }
-const manualUrl = 'manuale-lumen.html?v=20261204-1';
+const manualUrl = 'manuale-lumen.html?v=20261205-anteprima-firma-1';
 let lastField;
 document.addEventListener('focusin',event=>{
   if(event.target.matches('input:not([type=button]):not([type=submit]), textarea, select, [contenteditable=true]')) lastField=event.target;
