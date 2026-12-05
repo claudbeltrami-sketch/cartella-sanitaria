@@ -804,7 +804,7 @@ window.convertiAltezzaIOS=convertiAltezzaSubito;
 });
 </script>
 <div id="lumenSpiroAfterVitals"></div>
-<div class="field"><label>Cute</label><input id="cute" data-upper></div><div class="field"><label>Torace</label><textarea id="torace" data-upper></textarea></div><div class="field"><label>Cuore</label><input id="cuore" data-upper></div><div class="field"><label>Addome</label><textarea id="addome" data-upper></textarea></div><div class="field"><label>Organi ipocondriaci</label><input id="organi_ipocondriaci" data-upper></div><div class="field"><label>Apparato genito-urinario</label><input id="genito_urinario" data-upper></div><div class="field"><label>Rachide</label><input id="rachide" value="NDR" data-upper></div><div class="field"><label>Arti</label><textarea id="arti" data-upper></textarea></div><div class="field"><label>Sistema nervoso</label><textarea id="sistema_nervoso" data-upper></textarea></div><div class="field"><label>Altri rilievi clinici</label><textarea id="altri_rilievi" data-upper></textarea></div>
+<div class="field"><label for="cute">Cute</label><input id="cute" placeholder=" " data-upper><button type="button" class="clinical-normal" aria-controls="cute" title="Cute integra, senza lesioni evidenti nelle sedi esaminate." data-reperto="Cute integra, senza lesioni evidenti nelle sedi esaminate.">Inserisci reperto nella norma</button></div><div class="field"><label for="torace">Torace</label><textarea id="torace" placeholder=" " data-upper></textarea><button type="button" class="clinical-normal" aria-controls="torace" title="Espansione toracica simmetrica. Murmure vescicolare presente bilateralmente, senza rumori aggiunti." data-reperto="Espansione toracica simmetrica. Murmure vescicolare presente bilateralmente, senza rumori aggiunti.">Inserisci reperto nella norma</button></div><div class="field"><label for="cuore">Cuore</label><input id="cuore" placeholder=" " data-upper><button type="button" class="clinical-normal" aria-controls="cuore" title="Toni cardiaci ritmici, senza soffi apprezzabili." data-reperto="Toni cardiaci ritmici, senza soffi apprezzabili.">Inserisci reperto nella norma</button></div><div class="field"><label for="addome">Addome</label><textarea id="addome" placeholder=" " data-upper></textarea><button type="button" class="clinical-normal" aria-controls="addome" title="Addome trattabile, non dolente alla palpazione superficiale e profonda." data-reperto="Addome trattabile, non dolente alla palpazione superficiale e profonda.">Inserisci reperto nella norma</button></div><div class="field"><label for="organi_ipocondriaci">Organi ipocondriaci</label><input id="organi_ipocondriaci" placeholder=" " data-upper><button type="button" class="clinical-normal" aria-controls="organi_ipocondriaci" title="Margine epatico e polo inferiore della milza non palpabili." data-reperto="Margine epatico e polo inferiore della milza non palpabili.">Inserisci reperto nella norma</button></div><div class="field"><label for="genito_urinario">Apparato genito-urinario</label><input id="genito_urinario" placeholder=" " data-upper><button type="button" class="clinical-normal" aria-controls="genito_urinario" title="Logge renali non dolenti alla percussione bilateralmente." data-reperto="Logge renali non dolenti alla percussione bilateralmente.">Inserisci reperto nella norma</button></div><div class="field"><label for="rachide">Rachide</label><input id="rachide" placeholder=" " data-upper><button type="button" class="clinical-normal" aria-controls="rachide" title="Percussione delle apofisi spinose non dolente nei tratti esaminati." data-reperto="Percussione delle apofisi spinose non dolente nei tratti esaminati.">Inserisci reperto nella norma</button></div><div class="field"><label for="arti">Arti</label><textarea id="arti" placeholder=" " data-upper></textarea><button type="button" class="clinical-normal" aria-controls="arti" title="Mobilità articolare attiva conservata nei distretti esaminati." data-reperto="Mobilità articolare attiva conservata nei distretti esaminati.">Inserisci reperto nella norma</button></div><div class="field"><label for="sistema_nervoso">Sistema nervoso</label><textarea id="sistema_nervoso" placeholder=" " data-upper></textarea><button type="button" class="clinical-normal" aria-controls="sistema_nervoso" title="Vigilanza conservata. Orientamento personale, spaziale e temporale conservato." data-reperto="Vigilanza conservata. Orientamento personale, spaziale e temporale conservato.">Inserisci reperto nella norma</button></div><div class="field"><label for="altri_rilievi">Altri rilievi clinici</label><textarea id="altri_rilievi" placeholder=" " data-upper></textarea><button type="button" class="clinical-normal" aria-controls="altri_rilievi" title="Nessun ulteriore rilievo clinico nelle sedi esaminate." data-reperto="Nessun ulteriore rilievo clinico nelle sedi esaminate.">Inserisci reperto nella norma</button></div>
 <div class="section-title">6. ACCERTAMENTI INTEGRATIVI SPECIALISTICI E/O DI LABORATORIO</div><div class="field"><textarea id="accertamenti_integrativi" data-upper></textarea></div>
 <div class="section-title">7. VALUTAZIONI CONCLUSIVE</div><div class="field"><textarea id="valutazioni_conclusive" data-upper></textarea></div>
 </section>
@@ -1089,7 +1089,7 @@ function apply(source){
  document.getElementById('consenso').style.display='none';
  document.querySelector('.cartella').classList.remove('hidden');
  document.body.className='';
- allFields().forEach(e=>{if(e.type==='checkbox')e.checked=!!d[e.id];else e.value=d[e.id]??(e.id==='rachide'?'NDR':(e.classList.contains('today')?today():''))});
+ allFields().forEach(e=>{if(e.type==='checkbox')e.checked=!!d[e.id];else e.value=d[e.id]??(e.classList.contains('today')?today():'')});
  const nota=document.getElementById('ruoliOriginaleNota');nota.hidden=!d.datore_lavoro_originale;nota.textContent=d.datore_lavoro_originale?'Dicitura precedente: '+d.datore_lavoro_originale+(!d.datore_lavoro?' — DATORE DI LAVORO DA COMPLETARE':''):'';
  if(d.cognome||d.nome||d.codice_fiscale)document.getElementById('luogo_visita').value=luogoVisitaCorrente();
  document.querySelectorAll('#rischi input').forEach(x=>x.checked=Array.isArray(d.rischi)&&d.rischi.includes(x.value));
@@ -4556,5 +4556,25 @@ const css=document.createElement('style');css.textContent='.lumen-pathological-h
 })();
 </script>
 <script src="lumen-manuale.js?v=20261205-anteprima-firma-1"></script>
+<style>
+.clinical-page .clinical-normal {display:none;align-self:flex-start;width:fit-content;margin:2px 0;padding:4px 8px;font-size:.8rem}
+.clinical-page :placeholder-shown + .clinical-normal {display:inline-block}
+.print-cartella .clinical-normal {display:none!important}
+@media print {.clinical-normal {display:none!important}}
+</style>
+<script>
+// Reperti adattati da Clinical Methods, 3a ed., e Loyola University Chicago,
+// Physical Examination with All Normal Findings. Ogni inserimento è esplicito.
+document.querySelector('.clinical-page').addEventListener('click', event => {
+ const button = event.target.closest('button[data-reperto]');
+ if (!button) return;
+ const field = document.getElementById(button.getAttribute('aria-controls'));
+ if (field.value !== '' || field.readOnly || field.disabled) return;
+ field.value = button.dataset.reperto.toLocaleUpperCase('it');
+ field.dispatchEvent(new Event('input', {bubbles:true}));
+ field.dispatchEvent(new Event('change', {bubbles:true}));
+ field.focus();
+});
+</script>
 </body></html>
 
