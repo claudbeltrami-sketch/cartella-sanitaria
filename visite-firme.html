@@ -6,7 +6,7 @@
 <script>
 (async function(){
  const status=document.querySelector('#status'), list=document.querySelector('main');
- const params=new URLSearchParams(location.search), date=params.get('data'), place=(params.get('luogo')||'').trim().toUpperCase();
+ const params=new URLSearchParams(location.hash.slice(1)), date=params.get('data'), place=(params.get('luogo')||'').trim().toUpperCase();
  try {
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date))throw Error('Indicare la data della visita nel collegamento.');
   const db=await new Promise((resolve,reject)=>{
