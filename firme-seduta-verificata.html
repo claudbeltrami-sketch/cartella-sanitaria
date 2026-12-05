@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; frame-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Firme del 18 novembre · LUMEN</title>
+<style>body{font:17px/1.5 system-ui;color:#183852;max-width:40rem;margin:auto;padding:1rem}h1{font-size:1.55rem}button,input{font:inherit}li{margin:.5rem 0}label{display:block;font-weight:600}a{color:#145381}iframe{width:100%;height:78vh;border:0}#viewer button{margin:.5rem 0}</style>
+<h1>Firme di Frosinone · 18 novembre</h1>
+<p id="status" role="status">Controllo delle cartelle su questo dispositivo…</p>
+<div id="choose" hidden><label for="backup">Usa le firme originali del backup delle 09:49</label><input id="backup" type="file" accept=".json,application/json"><p>Viene letto soltanto sul dispositivo. Si aggiorna il solo campo firma delle visite corrispondenti.</p></div>
+<section id="viewer" hidden><button type="button" id="closeView">Torna alle 16 visite</button><div id="frameStatus" role="status"></div><div id="frameHost"></div></section><ul id="results"></ul><a href="./index.html?v=firme-visita-18">Apri LUMEN</a>
+<script>
+'use strict';
+const day='2026-11-18';
+const field='firma_lavoratore_png';
+function selected(d){
+ return d?.data_cartella===day && d.data_giudizio===day && d.datore_lavoro?.trim().toUpperCase()==='ISPETTORATO DEL LAVORO DI FROSINONE' && Boolean(d.codice_fiscale);
+}
+function sorted(v){
+ if(Array.isArray(v))return v.map(sorted);
+ if(v && typeof v==='object')return Object.fromEntries(Object.keys(v).sort().map(k=>[k,sorted(v[k])]));
+ return v;
+}
+function documentKey(d){
+ const copy={...d};delete copy[field];return JSON.stringify(sorted(copy));
+}
+async function fingerprint(key,image){
+ const bytes=new TextEncoder().encode(JSON.stringify([key,image]));
+ const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
+ return Array.from(hash,b=>b.toString(16).padStart(2,'0')).join('');
+}
+const statusLine=document.querySelector('#status'), picker=document.querySelector('#backup'), choose=document.querySelector('#choose');
+const wanted=new Set(location.hash.slice(1).split('.'));
+const documents=new Map(), images=new Map();
+let db;
+function versions(r){return [r.data,...(r.history||[]).map(h=>h.data)].filter(selected)}
+function openArchive(){
+ return new Promise((ok,no)=>{
+  const req=indexedDB.open('beltrami_cartelle_db_v1');
+  req.onupgradeneeded=()=>req.transaction.abort();
+  req.onerror=()=>no(Error('Archivio locale non trovato. Apri questo collegamento nello stesso Chrome di LUMEN.'));
+  req.onsuccess=()=>{if(req.result.objectStoreNames.contains('cartelle'))ok(req.result);else{req.result.close();no(Error('Archivio cartelle assente.'))}};
+ });
+}
+function readRows(){
+ return new Promise((ok,no)=>{const a=db.transaction('cartelle').objectStore('cartelle').getAll();a.onsuccess=()=>ok(a.result);a.onerror=()=>no(a.error)});
+}
+function hasInk(src){
+ if(!images.has(src))images.set(src,(async()=>{
+  const im=new Image();im.src=src;await im.decode();
+  const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;
+  const ctx=c.getContext('2d');ctx.drawImage(im,0,0);
+  const a=ctx.getImageData(0,0,c.width,c.height).data;
+  for(let i=0;i<a.length;i+=4)if(a[i+3]>64 && Math.min(a[i],a[i+1],a[i+2])<180)return true;
+  return false;
+ })());
+ return images.get(src);
+}
+async function gather(rows,legacy={}){
+ for(const r of rows){
+  const ds=versions(r);if(!ds.length)continue;
+  for(const d of ds){
+   const key=documentKey(d);if(documents.has(key))continue;
+   const sources=new Set([d[field],legacy[d.codice_fiscale],...ds.map(v=>v[field])]);
+   for(const src of sources){
+    if(typeof src!=='string'||!src.startsWith('data:image/png;base64,'))continue;
+    const id=await fingerprint(key,src);
+    if(wanted.has(id)&&await hasInk(src)){documents.set(key,{id,src});break}
+   }
+  }
+ }
+}
+function offerVisit(row,data,ref){
+ const li=document.createElement('li'),button=document.createElement('button');
+ button.type='button';button.textContent='Apri '+[data.cognome,data.nome].join(' ');
+ button.onclick=async()=>{
+  const viewer=document.querySelector('#viewer'),host=document.querySelector('#frameHost'),note=document.querySelector('#frameStatus');
+  viewer.hidden=false;note.textContent='Apertura della cartella…';
+  const frame=document.createElement('iframe');frame.title='Cartella LUMEN';host.replaceChildren(frame);
+  document.querySelector('#closeView').onclick=()=>{host.replaceChildren();viewer.hidden=true;button.focus()};
+  frame.onload=async()=>{
+   try{
+    const app=frame.contentWindow,api=app.lumenBatchCertApi;
+    if(!api)throw Error('LUMEN non ha completato il caricamento.');
+    const saved=await api.getCartellaRecord(row.id);
+    const visit=saved&&versions(saved).find(v=>v[field]===ref.src&&documentKey(v)===documentKey(data));
+    if(!visit)throw Error('Questa versione della visita è cambiata. Riapri la verifica.');
+    api.apply(app.lumenRuoliAzienda.forRecord(saved,visit));
+    const img=app.document.getElementById('cartellaAnamnesiWorkerSignature');
+    if(!img||img.getAttribute('src')!==ref.src)throw Error('La firma è in archivio. Questa versione di LUMEN non la mostra nella cartella.');
+    await img.decode();
+    if(!img.getClientRects().length||img.getBoundingClientRect().height<1)throw Error('La firma è in archivio. Il riquadro di LUMEN risulta nascosto.');
+    img.scrollIntoView({block:'center'});note.textContent='Firma originale caricata nella cartella del 18 novembre.';
+   }catch(e){note.textContent=e.message}
+  };
+  frame.src='./index.html?v=firme-visita-18';
+  viewer.scrollIntoView({block:'start'});
+ };
+ li.append(button);document.querySelector('#results').append(li);
+}
+async function repair(){
+ const rows=await readRows();
+ const blanks=new Set();
+ for(const r of rows)for(const d of versions(r)){
+  if(!documents.has(documentKey(d)))continue;
+  const src=d[field];
+  if(typeof src==='string' && src.startsWith('data:image/png;base64,') && src!==documents.get(documentKey(d)).src){
+   try{if(!(await hasInk(src)))blanks.add(src)}catch{}
+  }
+ }
+ await new Promise((ok,no)=>{
+  const tx=db.transaction('cartelle','readwrite'),a=tx.objectStore('cartelle').openCursor();
+  a.onsuccess=()=>{const cursor=a.result;if(!cursor)return;
+   const r=cursor.value;let changed=false;
+   for(const d of versions(r)){
+    const ref=documents.get(documentKey(d));
+    if(ref&&(!d[field]||blanks.has(d[field]))){d[field]=ref.src;changed=true}
+   }
+   if(changed)cursor.update(r);
+   cursor.continue();
+  };
+  tx.oncomplete=ok;tx.onabort=()=>no(tx.error||Error('Salvataggio interrotto.'));
+ });
+ const found=new Set(),current=new Set(),list=document.querySelector('#results');list.replaceChildren();
+ for(const r of await readRows())for(const d of versions(r)){
+  const ref=documents.get(documentKey(d));
+  if(ref&&d[field]===ref.src){if(!found.has(ref.id))offerVisit(r,d,ref);found.add(ref.id);if(d===r.data)current.add(ref.id)}
+ }
+ statusLine.textContent=current.size+' firme originali su 16 verificate nelle cartelle correnti.';
+ if(found.size>current.size)statusLine.textContent+=' Altre '+(found.size-current.size)+' presenti soltanto nello storico.';
+ choose.hidden=found.size===16 || !rows.some(r=>versions(r).length);
+ if(!rows.some(r=>versions(r).length))statusLine.textContent+=' In questo browser non risultano visite corrispondenti alla data e all’azienda.';
+ if(documents.size===16 && found.size<16){choose.hidden=true;statusLine.textContent+=' Per '+(16-found.size)+' visite manca una versione identica al documento firmato oppure è presente una firma diversa.'}
+}
+async function start(){
+ if(wanted.size!==16||[...wanted].some(id=>!/^[0-9a-f]{64}$/.test(id)))throw Error('Apri il collegamento completo ricevuto per questa seduta.');
+ db=await openArchive();
+ let legacy={};try{legacy=JSON.parse(localStorage.getItem('beltrami_firme_lavoratori_v1')||'{}')||{}}catch{}
+ await gather(await readRows(),legacy);await repair();
+}
+picker.onchange=async()=>{
+ const file=picker.files[0];if(!file)return;picker.disabled=true;statusLine.textContent='Verifica delle firme del backup…';
+ try{
+  const packet=JSON.parse(await file.text());
+  if(packet.tipo!=='BELTRAMI_BACKUP_LEGGERO_V2'||packet.versione!==2||packet.lumen_prova||!Array.isArray(packet.contenuto?.cartelle))throw Error('Il file selezionato non è il backup leggero.');
+  await gather(packet.contenuto.cartelle);
+  if(documents.size!==16)throw Error('Il file non contiene tutte le firme attese. Seleziona il backup corretto delle 09:49.');
+  await repair();
+ }catch(e){statusLine.textContent=e.message}finally{picker.disabled=false;picker.value=''}
+};
+start().catch(e=>{statusLine.textContent=e.message});
+</script></html>
