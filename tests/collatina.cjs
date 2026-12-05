@@ -51,9 +51,13 @@ vm.runInContext(line('checkedValues'),c);
 vm.runInContext(html.match(/^const fmt=v=>.+/m)[0],c);
 vm.runInContext(html.slice(html.indexOf('function luogoVisitaSessione('),html.indexOf("document.getElementById('btnTorna').onclick")),c);
 c.verificaPrimaDelPdf=()=>true;
-const signBlock=html.slice(html.indexOf('function updateOutput(){'),html.indexOf('\nfunction sizeCanvas(){'));
-vm.runInContext("const outputs=['cartellaAnamnesiWorkerSignature','cartellaFinaleWorkerSignature','certWorkerSignature'].map(document.getElementById); function identity(){return {key:workerSignatureIdentity(collect())}} function readStore(){return workerSignatureStore()}"+signBlock,c);
-c.window.lumenBatchCertApi={collect:c.collect};outputUpdate=c.updateOutput;
+for(const id of ['cartellaAnamnesiWorkerSignature','cartellaFinaleWorkerSignature','certWorkerSignature']){
+ const image=get(id);
+ image.tagName='IMG';
+ image.getAttribute=key=>image[key]??null;
+}
+c.window.lumenBatchCertApi={collect:c.collect,renderVisitSignature:c.renderVisitSignature};
+outputUpdate=c.updateOutput=c.renderVisitSignature;
 const A={cognome:'TESTUNO',nome:'ALFA',codice_fiscale:'TEST_WORKER_A',data_nascita:'1980-01-01',data_cartella:'2026-09-08',data_giudizio:'2026-09-08',sesso:'M',farmaci:'FARMACO DI PROVA',anamnesi_patologica:'SOLO ALFA',altezza:'175',peso:'125',prescrizioni:'LIMITAZIONE ALFA',rischi:['ONE'],protocollo:['TWO'],giudizio:'ONE',fumatore:true,firma_lavoratore_png:'SIGNATURE_A'};
 const B={cognome:'TESTDUE',nome:'BETA',codice_fiscale:'TEST_WORKER_B',data_nascita:'1990-02-02',data_cartella:'2026-09-08',data_giudizio:'2026-09-08',firma_lavoratore_png:''};
 function signatureIs(value){for(const id of ['cartellaAnamnesiWorkerSignature','cartellaFinaleWorkerSignature','certWorkerSignature'])assert.equal(get(id).src||'',value)}
