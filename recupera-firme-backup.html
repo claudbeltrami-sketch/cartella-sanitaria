@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Recupera le firme dal backup · LUMEN</title>
+<style>body{font:18px/1.5 system-ui;color:#162d41;margin:2rem auto;padding:0 1rem;max-width:38rem}h1{font-size:1.55rem}label{display:block;font-weight:650}input{display:block;margin:1rem 0;max-width:100%;font-size:1rem}output{display:block;white-space:pre-line;margin:1.5rem 0}a{color:#145c94}</style>
+<h1>Recupera le firme dal backup</h1>
+<p>Seleziona il backup leggero con le firme. LUMEN completa le firme mancanti nelle cartelle identiche già presenti in questo browser. Il file viene letto sul dispositivo.</p>
+<label>Backup leggero LUMEN<input id="backup" type="file" accept=".json,application/json"></label>
+<output id="esito" role="status" aria-live="polite"></output>
+<a href="./">Apri LUMEN</a>
+<script src="recupera-firme-backup.js"></script></html>
