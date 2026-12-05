@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="it">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Firme delle visite · LUMEN</title>
+<style>
+body{font:1rem/1.5 system-ui;color:#183852;max-width:38rem;margin:auto;padding:1rem;background:#f7f9fa}
+h1{font-size:1.55rem}article{background:white;border:1px solid #bacbd3;border-radius:.5rem;padding:1rem;margin:.75rem 0}h2{font-size:1.1rem;margin:0}
+img{display:block;width:100%;height:6rem;object-fit:contain}label,input{display:block}input{font:inherit;padding:.35rem}p{margin:.5rem 0}
+</style>
+<h1>Firme delle visite</h1>
+<label>Data della visita <input id="giorno" type="date"></label>
+<p id="sede"></p><p id="esito" role="status">Lettura dell’archivio locale…</p>
+<main id="elenco"></main>
+<script>
+'use strict';
+const param=new URLSearchParams(location.hash.slice(1));
+const giorno=document.getElementById('giorno'),esito=document.getElementById('esito'),elenco=document.getElementById('elenco');
+const azienda=(param.get('azienda')||'').trim().toUpperCase();
+document.getElementById('sede').textContent=azienda;
+giorno.value=param.get('data')||'';
+let revisione=0;
+function leggi(){
+ return new Promise((resolve,reject)=>{
+  const apertura=indexedDB.open('beltrami_cartelle_db_v1');
+  apertura.onupgradeneeded=()=>apertura.transaction.abort();
+  apertura.onerror=()=>reject(Error('Archivio LUMEN non disponibile in questo browser.'));
+  apertura.onsuccess=()=>{
+   const db=apertura.result;
+   try{
+    const tx=db.transaction('cartelle','readonly'),richiesta=tx.objectStore('cartelle').openCursor(),righe=[];
+    const data=giorno.value;
+    richiesta.onsuccess=()=>{
+     const cursore=richiesta.result;
+     if(!cursore)return;
+     const d=cursore.value.data;
+     if(d && (d.data_giudizio||d.data_cartella)===data && (!azienda||String(d.datore_lavoro||'').toUpperCase().includes(azienda))){
+      righe.push({nome:[d.cognome,d.nome].filter(Boolean).join(' '),firma:d.firma_lavoratore_png});
+     }
+     cursore.continue();
+    };
+    tx.oncomplete=()=>{db.close();resolve(righe)};
+    tx.onabort=()=>{db.close();reject(Error('Lettura delle cartelle interrotta.'))};
+   }catch(e){db.close();reject(e)}
+  };
+ });
+}
+async function mostra(){
+ const corrente=++revisione;elenco.replaceChildren();
+ if(!giorno.value){esito.textContent='Scegli la data della visita.';return}
+ esito.textContent='Lettura delle firme…';
+ try{
+  const righe=await leggi();if(corrente!==revisione)return;
+  righe.sort((a,b)=>a.nome.localeCompare(b.nome,'it'));
+  let presenti=0;
+  await Promise.all(righe.map(async r=>{
+   const scheda=document.createElement('article'),nome=document.createElement('h2'),nota=document.createElement('p');
+   nome.textContent=r.nome;scheda.append(nome,nota);elenco.append(scheda);
+   if(typeof r.firma!=='string'||!r.firma.startsWith('data:image/png;base64,')){nota.textContent='Firma assente nella cartella archiviata.';return}
+   const img=new Image();img.alt='Firma del lavoratore';img.src=r.firma;
+   try{await img.decode();nota.textContent='Presa visione il lavoratore';scheda.append(img);presenti++}
+   catch(e){nota.textContent='Immagine della firma illeggibile.'}
+  }));
+  if(corrente===revisione)esito.textContent=righe.length?presenti+' firme leggibili su '+righe.length+' cartelle.':'Nessuna cartella trovata per questa selezione in questo browser.';
+ }catch(e){if(corrente===revisione)esito.textContent=e.message}
+}
+giorno.addEventListener('change',mostra);mostra();
+</script>
+</html>
