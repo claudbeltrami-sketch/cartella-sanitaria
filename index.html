@@ -1044,7 +1044,7 @@ function renderVisitSignature(){
  const image=currentWorkerSignature(signatureFields());
  for(const id of ['cartellaAnamnesiWorkerSignature','cartellaFinaleWorkerSignature','certWorkerSignature']){
   const output=document.getElementById(id);
-  if(!output)continue;
+  if(output?.tagName!=='IMG')continue;
   if(image){
    if(output.getAttribute('src')!==image)output.src=image;
   }else output.removeAttribute('src');
