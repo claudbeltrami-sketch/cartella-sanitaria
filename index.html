@@ -11,7 +11,7 @@
 <meta http-equiv="Expires" content="0">
 <meta name="lumen-list-build" content="20261012-lista-sessione-v19">
 <meta name="lumen-external-pdf-build" content="20261014-mac-2">
-<meta name="lumen-build" content="20261205-firme-backup-1">
+<meta name="lumen-build" content="20261205-firme-visita-2">
 <script src="prova-storage.js?v=20261108-prova-multicartella-1"></script>
 <script src="ruoli-azienda.js?v=20261007-1"></script>
 <script>
@@ -204,6 +204,11 @@ h1{font-size:20px;text-align:center;margin:0 0 2px}h2{font-size:14px;text-align:
 /* Firma lavoratore nella cartella: sotto la dicitura, senza modificarne le proporzioni */
 .cartella .cartella-worker-signature .worker-sign-output img{top:1mm;height:17mm}
 .cartella .cartella-worker-signature .signature-line{margin-top:19mm}
+@media screen{
+ .cartella .cartella-worker-signature .worker-sign-output{height:19mm}
+ .cartella .cartella-worker-signature .worker-sign-output img{position:static;margin:1mm auto 0}
+ .cartella .cartella-worker-signature .signature-line{margin-top:0}
+}
 /* Firma lavoratore sul certificato: firma sotto la dicitura e riga subito sotto la firma, anche nell'anteprima a schermo. */
 .certificate .worker-receipt-signature .worker-sign-output{height:17mm}
 .certificate .worker-receipt-signature .worker-sign-output img{top:0;height:16mm;max-height:16mm}
@@ -1032,9 +1037,24 @@ function currentWorkerSignature(d){
  if(loadedWorkerSignature&&loadedWorkerSignature.key===key&&loadedWorkerSignature.visit===signatureVisit(d))return loadedWorkerSignature.data;
  return loadedWorkerSignature?'':(workerSignatureStore()[key]||'');
 }
+function signatureFields(){
+ return {codice_fiscale:text('codice_fiscale'),cognome:text('cognome'),nome:text('nome'),data_nascita:text('data_nascita'),data_giudizio:text('data_giudizio'),data_cartella:text('data_cartella')};
+}
+function renderVisitSignature(){
+ const image=currentWorkerSignature(signatureFields());
+ for(const id of ['cartellaAnamnesiWorkerSignature','cartellaFinaleWorkerSignature','certWorkerSignature']){
+  const output=document.getElementById(id);
+  if(!output)continue;
+  if(image){
+   if(output.getAttribute('src')!==image)output.src=image;
+  }else output.removeAttribute('src');
+  output.classList.toggle('has-signature',Boolean(image));
+ }
+}
 function useWorkerSignature(data){
- const d={codice_fiscale:text('codice_fiscale'),cognome:text('cognome'),nome:text('nome'),data_nascita:text('data_nascita'),data_giudizio:text('data_giudizio'),data_cartella:text('data_cartella')};
+ const d=signatureFields();
  loadedWorkerSignature={key:workerSignatureIdentity(d),visit:signatureVisit(d),data:data||''};
+ renderVisitSignature();
  window.dispatchEvent(new Event('beltrami-signature-updated'));
 }
 // Recover only the exact legacy import annotation, without changing stored
@@ -2304,7 +2324,7 @@ function riprendiBozza(data){
  renderWorkers();
  document.getElementById('cognome').scrollIntoView({block:'center'});
 }
-window.lumenBatchCertApi={riprendiBozza,cartellaIdentity,workerDate,workerMatch,workerRecordData,archiveDateText,collect,apply,getCartellaRecord,findWorkerArchive,cartellaId,popolaCertificato,showSaveInfo,setStatus,useWorkerSignature,verificaPrimaDelPdf,completaLuogoCertificato,checkedSignatureVisit,saveToLocalArchive,signatureVisit,workerSignatureIdentity,optimizeWorkerSignature,selectionVersion:()=>workerSelectionVersion,sendSignatureDirectly};
+window.lumenBatchCertApi={renderVisitSignature,riprendiBozza,cartellaIdentity,workerDate,workerMatch,workerRecordData,archiveDateText,collect,apply,getCartellaRecord,findWorkerArchive,cartellaId,popolaCertificato,showSaveInfo,setStatus,useWorkerSignature,verificaPrimaDelPdf,completaLuogoCertificato,checkedSignatureVisit,saveToLocalArchive,signatureVisit,workerSignatureIdentity,optimizeWorkerSignature,selectionVersion:()=>workerSelectionVersion,sendSignatureDirectly};
 
 window.addEventListener('afterprint',()=>{document.body.className='';if(titleBeforePrint){document.title=titleBeforePrint;titleBeforePrint=''}if(pendingPrint){showSaveInfo('warn','FINESTRA DI STAMPA CHIUSA',pendingPrint+' — '+clock()+'\nNome proposto: '+pdfBaseName('CARTELLA_SANITARIA')+'.pdf\nPer motivi di sicurezza il browser non comunica se hai scelto “Salva come PDF” o se hai annullato. Controlla il PDF nella cartella scelta prima di chiudere la cartella sanitaria.');setStatus('CONTROLLO PDF RICHIESTO: VERIFICARE IL FILE NELLA CARTELLA SCELTA.');pendingPrint=''}});
 })();
@@ -2682,7 +2702,7 @@ decorateRows();renderCard(active);
 'use strict';
 const {collect,signatureVisit,selectionVersion,optimizeWorkerSignature,useWorkerSignature,showSaveInfo,setStatus}=window.lumenBatchCertApi;
 const modal=document.getElementById('workerSignModal'),canvas=document.getElementById('workerSignCanvas'),ctx=canvas.getContext('2d');
-const outputs=['cartellaAnamnesiWorkerSignature','cartellaFinaleWorkerSignature','certWorkerSignature'].map(id=>document.getElementById(id)).filter(Boolean),nameBox=document.getElementById('workerSignName');
+const nameBox=document.getElementById('workerSignName');
 let drawing=false,hasInk=false,last=null,currentKey='',currentSaved='',currentVisit='',currentSelection=0;
 const value=id=>String((document.getElementById(id)||{}).value||'').trim().toLocaleUpperCase('it-IT');
 function identity(){
@@ -2690,10 +2710,7 @@ function identity(){
  return {key:cf||parts.join('|'),label:([value('cognome'),value('nome')].filter(Boolean).join(' ')||'LAVORATORE NON INDICATO')};
 }
 function readStore(){try{return JSON.parse(lumenStorage.local.getItem('beltrami_firme_lavoratori_v1')||'{}')}catch(_){return {}}}
-function updateOutput(){
- const id=identity(),data=window.lumenBatchCertApi?window.lumenBatchCertApi.collect().firma_lavoratore_png:(id.key?(readStore()[id.key]||''):'');
- outputs.forEach(out=>{if(data){out.src=data;out.classList.add('has-signature')}else{out.removeAttribute('src');out.classList.remove('has-signature')}});
-}
+const updateOutput=window.lumenBatchCertApi.renderVisitSignature;
 function sizeCanvas(){
  const r=canvas.getBoundingClientRect(),d=Math.max(1,Math.min(3,window.devicePixelRatio||1));
  canvas.width=Math.round(r.width*d);canvas.height=Math.round(r.height*d);ctx.setTransform(d,0,0,d,0,0);ctx.lineWidth=2.4;ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='#111';
