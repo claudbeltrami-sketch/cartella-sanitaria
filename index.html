@@ -11,7 +11,7 @@
 <meta http-equiv="Expires" content="0">
 <meta name="lumen-list-build" content="20261012-lista-sessione-v19">
 <meta name="lumen-external-pdf-build" content="20261014-mac-2">
-<meta name="lumen-build" content="20261205-anteprima-firma-1">
+<meta name="lumen-build" content="20261205-firma-in-sezione-1">
 <script src="prova-storage.js?v=20261108-prova-multicartella-1"></script>
 <script src="ruoli-azienda.js?v=20261007-1"></script>
 <script>
@@ -201,9 +201,6 @@ h1{font-size:20px;text-align:center;margin:0 0 2px}h2{font-size:14px;text-align:
 .worker-sign-help{text-align:center;font-size:13px;color:#444;margin:7px 0}.worker-sign-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 .worker-sign-output{position:relative;height:0}.worker-sign-output img{display:none;position:absolute;left:4%;top:1mm;width:92%;height:18mm;object-fit:contain;z-index:2}
 .worker-sign-output img.has-signature{display:block}
-#firmaVisitaAperta{margin:0;padding:8px 12px;border:1px solid #aab4bd;border-radius:8px;background:white}
-#firmaVisitaAperta img{display:block;width:100%;max-width:360px;height:76px;object-fit:contain;object-position:left center}
-@media print{#firmaVisitaAperta{display:none!important}}
 @media screen and (max-width:600px){.cartella .signature-grid:has(.cartella-worker-signature){grid-template-columns:minmax(0,1fr);gap:12px}}
 /* Firma lavoratore nella cartella: sotto la dicitura, senza modificarne le proporzioni */
 .cartella .cartella-worker-signature .worker-sign-output img{top:1mm;height:17mm}
@@ -632,9 +629,6 @@ h1{font-size:20px;text-align:center;margin:0 0 2px}h2{font-size:14px;text-align:
 <h1>CARTELLA SANITARIA E DI RISCHIO</h1><h2>Decreto Legislativo 81/08 e s.m.i Decreto Legislativo 106/09</h2>
 <div class="row">
  <div class="field"><label>Cognome</label><input id="cognome" data-upper></div><div class="field"><label>Nome</label><input id="nome" data-upper></div>
- <figure class="full no-print" id="firmaVisitaAperta" hidden>
-  <figcaption></figcaption><img alt="Firma del lavoratore presente nella visita aperta">
- </figure>
  <div class="field full lumen-admin-role"><label for="stato_rapporto">Stato del rapporto</label><select id="stato_rapporto"><option value="">NON INDICATO</option><option selected>ATTIVO</option><option>CESSATO</option></select></div>
  <input type="hidden" id="lavoratore">
  <div class="field"><label>Luogo di nascita</label><input id="luogo_nascita" data-upper></div><div class="field"><label>Data di nascita</label><input id="data_nascita" type="date"></div>
@@ -1050,13 +1044,6 @@ function signatureFields(){
 function renderVisitSignature(){
  const fields=signatureFields();
  const image=currentWorkerSignature(fields);
- const preview=document.getElementById('firmaVisitaAperta');
- const previewImage=preview.querySelector('img');
- preview.hidden=!image;
- if(image){
-  preview.querySelector('figcaption').textContent='Firma del lavoratore · Visita del '+fmt(signatureVisit(fields));
-  if(previewImage.getAttribute('src')!==image)previewImage.src=image;
- }else previewImage.removeAttribute('src');
  for(const id of ['cartellaAnamnesiWorkerSignature','cartellaFinaleWorkerSignature','certWorkerSignature']){
   const output=document.getElementById(id);
   if(output?.tagName!=='IMG')continue;
