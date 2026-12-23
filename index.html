@@ -11,7 +11,7 @@
 <meta http-equiv="Expires" content="0">
 <meta name="lumen-list-build" content="20261012-lista-sessione-v19">
 <meta name="lumen-external-pdf-build" content="20261014-mac-2">
-<meta name="lumen-build" content="20261205-firma-in-sezione-1">
+<meta name="lumen-build" content="20261223-conferma-audiometria-1">
 <script src="prova-storage.js?v=20261108-prova-multicartella-1"></script>
 <script src="ruoli-azienda.js?v=20261007-1"></script>
 <script>
@@ -710,6 +710,7 @@ h1{font-size:20px;text-align:center;margin:0 0 2px}h2{font-size:14px;text-align:
   <div class="audiometry-row"><label>DX</label><input id="audio_dx_500" type="number" step="5" placeholder="20" aria-label="Orecchio destro 500 Hz"><input id="audio_dx_1000" type="number" step="5" placeholder="20" aria-label="Orecchio destro 1000 Hz"><input id="audio_dx_2000" type="number" step="5" placeholder="20" aria-label="Orecchio destro 2000 Hz"><input id="audio_dx_4000" type="number" step="5" placeholder="20" aria-label="Orecchio destro 4000 Hz"></div>
   <div class="audiometry-row"><label>SX</label><input id="audio_sx_500" type="number" step="5" placeholder="20" aria-label="Orecchio sinistro 500 Hz"><input id="audio_sx_1000" type="number" step="5" placeholder="20" aria-label="Orecchio sinistro 1000 Hz"><input id="audio_sx_2000" type="number" step="5" placeholder="20" aria-label="Orecchio sinistro 2000 Hz"><input id="audio_sx_4000" type="number" step="5" placeholder="20" aria-label="Orecchio sinistro 4000 Hz"></div>
 </div>
+<div class="row no-print"><button type="button" id="btnConfermaAudiometria">Conferma valori audiometrici</button><span id="audioConfermaMessaggio" class="small" role="status" aria-live="polite"></span></div>
 <div id="audiogrammaBox" class="audiogramma-box hidden"><div class="audiogramma-title">AUDIOGRAMMA INDICATIVO</div><svg id="audiogrammaSvg" viewBox="0 0 620 280" role="img" aria-label="Audiogramma delle soglie destra e sinistra"></svg><div class="audiogramma-note">DX: cerchi rossi · SX: croci blu · linea verde: riferimento 20 dB HL</div></div>
 <div class="row"><div class="field"><label>Esito audiometria</label><select id="audiometria_esito"><option></option><option>NORMALE</option><option>ALTERATA</option></select></div><div class="field"><label>Difetto riscontrato</label><input id="audiometria_difetto" data-upper></div></div>
 <div class="field full audiometry-interpretation"><label>Interpretazione automatica (modificabile dal medico)</label><textarea id="audiometria_interpretazione" data-upper placeholder="COMPILARE LE SOGLIE DX E SX PER OTTENERE L’INTERPRETAZIONE."></textarea></div>
@@ -2816,6 +2817,20 @@ function aggiornaAudiometriaAuto(){
 }
 freqs.forEach(function(h){['dx','sx'].forEach(function(e){var x=document.getElementById('audio_'+e+'_'+h);if(x){x.addEventListener('input',aggiornaAudiometriaAuto);x.addEventListener('change',aggiornaAudiometriaAuto)}})});
 document.addEventListener('DOMContentLoaded',function(){var any=freqs.some(function(h){return ['dx','sx'].some(function(e){return String((document.getElementById('audio_'+e+'_'+h)||{}).value||'').trim()!==''})});if(any)aggiornaAudiometriaAuto()});
+var conferma=document.getElementById('btnConfermaAudiometria');
+if(conferma)conferma.addEventListener('click',function(){
+ var invalidi=[];
+ freqs.forEach(function(h){['dx','sx'].forEach(function(e){
+  var input=document.getElementById('audio_'+e+'_'+h);if(!input)return;
+  if(String(input.value).trim()==='')input.value='20';
+  if(!Number.isFinite(Number(input.value))||Number(input.value)<-10||Number(input.value)>120)invalidi.push(e.toUpperCase()+' '+h+' Hz');
+  input.dispatchEvent(new Event('change',{bubbles:true}));
+ })});
+ var msg=document.getElementById('audioConfermaMessaggio');
+ if(invalidi.length){if(msg)msg.textContent='Controllare i valori: '+invalidi.join(', ');return}
+ aggiornaAudiometriaAuto();
+ if(msg)msg.textContent='Valori audiometrici confermati (DX e SX).';
+});
 window.aggiornaAudiometriaAuto=aggiornaAudiometriaAuto;
 })();
 </script>
