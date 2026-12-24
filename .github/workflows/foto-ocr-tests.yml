@@ -1,0 +1,22 @@
+name: Verifica acquisizione fotografica LUMEN
+on:
+  push:
+    branches:
+      - feature/acquisizione-foto-pressione-spirometria
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verifica sintassi
+        run: |
+          node --check acquisizione-foto-valori.js
+          node --check tests/acquisizione-foto-valori.cjs
+      - name: Test pressione e spirometria
+        run: node tests/acquisizione-foto-valori.cjs
