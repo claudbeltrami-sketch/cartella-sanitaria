@@ -4707,5 +4707,38 @@ document.querySelector('.clinical-page').addEventListener('click', event => {
  };
 })();
 </script>
+<script src="acquisizione-foto-valori.js"></script>
+<script>
+(function(){
+ 'use strict';
+ const specs={
+  pressione:{label:'Pressione',fields:{sistolica:'pas',diastolica:'pad',frequenza:'polso'}},
+  spirometria:{label:'Spirometria',fields:{fvc:'spirometria_fvc',fvc_percentuale:'spirometria_fvc_percentuale',fev1:'spirometria_fev1',fev1_percentuale:'spirometria_fev1_percentuale',pef:'spirometria_pef',pef_percentuale:'spirometria_pef_percentuale'}}
+ };
+ function setup(kind,anchorId){
+  const anchor=document.getElementById(anchorId);if(!anchor||!window.LumenPhotoValues)return;
+  const button=document.createElement('button');button.type='button';button.textContent='📷 Acquisisci da fotografia ('+specs[kind].label+')';
+  const dialog=document.createElement('dialog');dialog.style.maxWidth='min(94vw,540px)';
+  const heading=document.createElement('h3');heading.textContent='Verifica valori - '+specs[kind].label;
+  const note=document.createElement('p');note.textContent='Importa una fotografia o incolla il testo riconosciuto. Controlla ogni valore prima di confermare.';
+  const photo=document.createElement('input');photo.type='file';photo.accept='image/*';photo.setAttribute('aria-label','Fotografia dello strumento');
+  const preview=document.createElement('img');preview.alt='Fotografia da verificare';preview.style.cssText='max-width:100%;max-height:160px;display:none';
+  const ocr=document.createElement('textarea');ocr.rows=5;ocr.placeholder='Testo OCR del display o referto (non viene salvato)';
+  const read=document.createElement('button');read.type='button';read.textContent='Estrai valori dal testo';
+  const fields=document.createElement('div');fields.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:8px';
+  const inputs={};
+  Object.entries(specs[kind].fields).forEach(([key])=>{const wrap=document.createElement('label');wrap.textContent=key.replaceAll('_',' ')+' ';const inp=document.createElement('input');inp.type='number';inp.step='any';inp.style.width='100%';wrap.append(inp);fields.append(wrap);inputs[key]=inp;});
+  const confirm=document.createElement('button');confirm.type='button';confirm.textContent='Conferma e inserisci';
+  const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Annulla';cancel.onclick=()=>dialog.close();
+  photo.onchange=()=>{const f=photo.files&&photo.files[0];if(!f)return;const url=URL.createObjectURL(f);preview.onload=()=>URL.revokeObjectURL(url);preview.src=url;preview.style.display='block';};
+  read.onclick=()=>{const result=kind==='pressione'?window.LumenPhotoValues.pressure(ocr.value):window.LumenPhotoValues.spirometry(ocr.value);Object.entries(result).forEach(([key,value])=>{if(inputs[key])inputs[key].value=value??'';});};
+  confirm.onclick=()=>{const entries=Object.entries(specs[kind].fields);if(!entries.some(([k])=>inputs[k].value.trim())){alert('Nessun valore da inserire');return;}for(const [key,id] of entries){const target=document.getElementById(id);if(!target||!inputs[key].value.trim())continue;target.value=inputs[key].value;target.dispatchEvent(new Event('input',{bubbles:true}));target.dispatchEvent(new Event('change',{bubbles:true}));}dialog.close();};
+  dialog.append(heading,note,photo,preview,ocr,read,fields,confirm,cancel);document.body.append(dialog);
+  button.onclick=()=>{ocr.value='';photo.value='';preview.style.display='none';Object.values(inputs).forEach(x=>x.value='');dialog.showModal();};
+  anchor.closest('.field,.spirometry-row')?.after(button);
+ }
+ setup('pressione','pas');setup('spirometria','spirometria_fvc');
+})();
+</script>
 </body></html>
 
