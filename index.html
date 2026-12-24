@@ -4729,14 +4729,34 @@ document.querySelector('.clinical-page').addEventListener('click', event => {
   const inputs={};
   Object.entries(specs[kind].fields).forEach(([key])=>{const wrap=document.createElement('label');wrap.textContent=key.replaceAll('_',' ')+' ';const inp=document.createElement('input');inp.type='number';inp.step='any';inp.style.width='100%';wrap.append(inp);fields.append(wrap);inputs[key]=inp;});
   const confirm=document.createElement('button');confirm.type='button';confirm.textContent='Conferma e inserisci';
-  const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Annulla';cancel.onclick=()=>dialog.close();
-  photo.onchange=async()=>{const f=photo.files&&photo.files[0];if(!f)return;if(!/^image\//i.test(f.type)||f.size>15*1024*1024){note.textContent='File non valido: scegli una fotografia di massimo 15 MB.';photo.value='';return;}const url=URL.createObjectURL(f);preview.onload=()=>URL.revokeObjectURL(url);preview.src=url;preview.style.display='block';
-   if(typeof window.TextDetector!=='function'){if(window.Tesseract&&typeof window.Tesseract.recognize==='function'){note.textContent='Lettura OCR della fotografia in corso sul dispositivo...';try{const result=await window.Tesseract.recognize(f,'ita+eng');ocr.value=String(result?.data?.text||'');if(ocr.value.trim()){read.click();note.textContent='Valori proposti dalla fotografia: controlla attentamente ogni campo prima di confermare.';}else note.textContent='Nessun testo riconosciuto: trascrivi i valori oppure annulla.';}catch(err){console.warn('OCR fotografico non riuscito',err);note.textContent='OCR non riuscito: controlla la foto e trascrivi i valori oppure annulla.';}return;}note.textContent='OCR fotografico non disponibile in questo browser. La foto resta visibile per controllo: inserisci manualmente i valori oppure annulla.';return;}if(typeof window.TextDetector==='function'){try{const detector=new window.TextDetector();const bitmap=await createImageBitmap(f);let blocks;try{blocks=await detector.detect(bitmap);}finally{bitmap.close();}ocr.value=blocks.map(b=>b.rawValue||'').join('\\n');if(ocr.value.trim())read.click();}catch(err){console.warn('Riconoscimento foto non disponibile',err);note.textContent='Lettura automatica della fotografia non riuscita: controlla la foto e trascrivi i valori oppure annulla.';}}
+  const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Annulla';cancel.onclick=()=>{photoRequest++;dialog.close();};
+  let photoRequest=0;
+  photo.onchange=async()=>{
+   const request=++photoRequest;
+   const f=photo.files&&photo.files[0];if(!f)return;
+   if(!/^image\//i.test(f.type)||f.size>15*1024*1024){note.textContent='File non valido: scegli una fotografia di massimo 15 MB.';photo.value='';return;}
+   const url=URL.createObjectURL(f);preview.onload=()=>URL.revokeObjectURL(url);preview.onerror=()=>URL.revokeObjectURL(url);preview.src=url;preview.style.display='block';
+   note.textContent='Lettura OCR della fotografia in corso...';ocr.value='';Object.values(inputs).forEach(x=>x.value='');
+   let text='';
+   if(typeof window.TextDetector==='function'){
+    try{
+     const detector=new window.TextDetector(),bitmap=await createImageBitmap(f);
+     try{const blocks=await detector.detect(bitmap);text=blocks.map(x=>x.rawValue||'').join('\n');}finally{bitmap.close();}
+    }catch(err){console.warn('TextDetector non disponibile per questa foto',err);}
+   }
+   if(!text.trim()&&window.Tesseract&&typeof window.Tesseract.recognize==='function'){
+    try{const result=await window.Tesseract.recognize(f,'ita+eng');text=String(result?.data?.text||'');}
+    catch(err){console.warn('OCR Tesseract non riuscito',err);}
+   }
+   if(request!==photoRequest||!dialog.open)return;
+   ocr.value=text;
+   if(text.trim()){read.click();note.textContent='Valori proposti dall’OCR: verifica ogni campo e correggi prima di confermare.';}
+   else note.textContent='Nessun testo riconosciuto. Controlla la foto e trascrivi i valori, oppure annulla.';
   };
   read.onclick=()=>{const result=kind==='pressione'?window.LumenPhotoValues.pressure(ocr.value):window.LumenPhotoValues.spirometry(ocr.value);Object.entries(result).forEach(([key,value])=>{if(inputs[key])inputs[key].value=value??'';});};
   confirm.onclick=()=>{const entries=Object.entries(specs[kind].fields);if(!entries.some(([k])=>inputs[k].value.trim())){alert('Nessun valore da inserire');return;}for(const [key,id] of entries){const target=document.getElementById(id);if(!target||!inputs[key].value.trim())continue;target.value=inputs[key].value;target.dispatchEvent(new Event('input',{bubbles:true}));target.dispatchEvent(new Event('change',{bubbles:true}));}dialog.close();};
   dialog.append(heading,note,photo,preview,ocr,read,fields,confirm,cancel);document.body.append(dialog);
-  button.onclick=()=>{note.textContent='Seleziona una foto. I valori sono proposte da controllare e confermare.';ocr.value='';photo.value='';preview.style.display='none';Object.values(inputs).forEach(x=>x.value='');dialog.showModal();};
+  button.onclick=()=>{photoRequest++;note.textContent='Seleziona una foto. I valori sono proposte da controllare e confermare.';ocr.value='';photo.value='';preview.style.display='none';Object.values(inputs).forEach(x=>x.value='');dialog.showModal();};
   anchor.closest('.field,.spirometry-row')?.after(button);
  }
  setup('pressione','pas');setup('spirometria','spirometria_fvc');
