@@ -4770,7 +4770,7 @@ document.querySelector('.clinical-page').addEventListener('click', event => {
    if(text.trim()){read.click();note.textContent='Valori proposti dall’OCR: verifica ogni campo e correggi prima di confermare.';}
    else note.textContent='Nessun testo riconosciuto. Controlla la foto e trascrivi i valori, oppure annulla.';
   };
-  read.onclick=()=>{const result=kind==='pressione'?window.LumenPhotoValues.pressure(ocr.value):window.LumenPhotoValues.spirometry(ocr.value);Object.entries(result).forEach(([key,value])=>{if(inputs[key])inputs[key].value=value??'';});};
+  read.onclick=()=>{const result=kind==='pressione'?window.LumenPhotoValues.pressure(ocr.value):window.LumenPhotoValues.spirometry(ocr.value);Object.entries(result).forEach(([key,value])=>{if(inputs[key])inputs[key].value=value==null?'':String(value);});};
   confirm.onclick=()=>{const entries=Object.entries(specs[kind].fields);if(!entries.some(([k])=>inputs[k].value.trim())){alert('Nessun valore da inserire');return;}for(const [key,id] of entries){const target=document.getElementById(id);if(!target||!inputs[key].value.trim())continue;target.value=inputs[key].value;target.dispatchEvent(new Event('input',{bubbles:true}));target.dispatchEvent(new Event('change',{bubbles:true}));}dialog.close();};
   // Independent QR receiver for each examination. Only the active request can receive.
   const qrButton=document.createElement('button');qrButton.type='button';qrButton.textContent='📱 QR '+specs[kind].label;
