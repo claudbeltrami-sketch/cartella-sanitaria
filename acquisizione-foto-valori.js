@@ -5,7 +5,7 @@ const num=s=>{const n=Number(String(s).replace(',','.'));return Number.isFinite(
 const valid=(n,min,max)=>n!==null&&n>=min&&n<=max?n:null;
 function pressure(text){
  const s=String(text||'').replace(/\r/g,'');
- function labeled(pattern){const m=s.match(new RegExp('(?:^|\\b)(?:'+pattern+')\\s*[:=]?\\s*(\\d{2,3})(?!\\d)','im'));return m?num(m[1]):null;}
+ function labeled(pattern){const hits=[...s.matchAll(new RegExp('(?:^|\\b)(?:'+pattern+')\\s*[:=]?\\s*(\\d{2,3})(?!\\d)','gim'))];return hits.length===1?num(hits[0][1]):null;}
  let systolic=labeled('SYS|SYSTOLIC|SISTOLICA|MASSIMA');
  let diastolic=labeled('DIA|DIASTOLIC|DIASTOLICA|MINIMA');
  const pulse=labeled('PUL|PULSE|PR|BPM|FC|FREQUENZA');
@@ -30,7 +30,7 @@ function spirometry(text){
    // colonne PREDETTO/TEORICO, PRE/POST o percentuali senza intestazione.
    const tail=line.replace(new RegExp('^.*?\\b'+label+'\\b','i'),'').trim();
    const pct=[...tail.matchAll(/(\d{1,3}(?:[.,]\d+)?)\s*%/g)];
-   if(pct.length===1)percent=valid(num(pct[0][1]),1,250);
+   if(pct.length===1&&!/\\b(?:pred|teoric|previst|post|pre\\s*bd|best|lln|z.score)\\w*/i.test(tail))percent=valid(num(pct[0][1]),1,250);
    const withoutPercent=tail.replace(/\d{1,3}(?:[.,]\d+)?\s*%/g,'');
    const candidates=[...withoutPercent.matchAll(/\d{1,3}(?:[.,]\d{1,3})?/g)];
    const ambiguous=/\b(?:pred|predetto|teoric|previst|post|pre\s*bd|best|lln|z.score)\w*/i.test(withoutPercent);
