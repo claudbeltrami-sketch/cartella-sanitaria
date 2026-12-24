@@ -4708,6 +4708,7 @@ document.querySelector('.clinical-page').addEventListener('click', event => {
 })();
 </script>
 <script src="acquisizione-foto-valori.js"></script>
+<script src="acquisizione-foto-preprocess.js"></script>
 <script>
 (function(){
  'use strict';
@@ -4743,6 +4744,21 @@ document.querySelector('.clinical-page').addEventListener('click', event => {
      const detector=new window.TextDetector(),bitmap=await createImageBitmap(f);
      try{const blocks=await detector.detect(bitmap);text=blocks.map(x=>x.rawValue||'').join('\n');}finally{bitmap.close();}
     }catch(err){console.warn('TextDetector non disponibile per questa foto',err);}
+   }
+   if(!text.trim()&&window.Tesseract&&typeof window.Tesseract.recognize==='function'&&window.LumenPhotoPreprocess){
+    try{
+     const crops=await window.LumenPhotoPreprocess.variants(f,kind);
+     const lines=[];
+     for(const crop of crops){
+      if(request!==photoRequest||!dialog.open)return;
+      const result=await window.Tesseract.recognize(crop,'ita+eng');
+      const candidate=String(result?.data?.text||'').trim();
+      if(candidate)lines.push(candidate);
+     }
+     // OCR dei ritagli resta solo testo da controllare: non assegnare
+     // valori da regioni sovrapposte senza una corrispondenza univoca.
+     if(lines.length){ocr.value=lines.join('\\n--- RITAGLIO ---\\n');note.textContent='Ritagli OCR disponibili: confronta il testo con la foto e premi Estrai valori dal testo soltanto dopo aver corretto eventuali errori.';return;}
+    }catch(err){console.warn('OCR per ritagli non riuscito',err);}
    }
    if(!text.trim()&&window.Tesseract&&typeof window.Tesseract.recognize==='function'){
     try{const result=await window.Tesseract.recognize(f,'ita+eng');text=String(result?.data?.text||'');}
