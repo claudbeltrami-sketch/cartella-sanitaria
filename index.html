@@ -4811,7 +4811,7 @@ document.querySelector('.clinical-page').addEventListener('click', event => {
       if(generation!==qrGeneration||!qrDialog.open||packet?.type!=='LUMEN_PHOTO_V1'||packet.token!==token||packet.kind!==kind)throw Error('Richiesta scaduta o non corrispondente.');
       const now=[document.getElementById('cognome')?.value||'',document.getElementById('nome')?.value||'',document.getElementById('data_cartella')?.value||''].join('|');
       if(now!==identity)throw Error('Cartella cambiata: genera un nuovo QR.');
-      if(typeof packet.data!=='string'||packet.data.length>5500000||!/^data:image\\/(?:jpeg|png|webp);base64,/.test(packet.data))throw Error('Fotografia non valida o troppo grande.');
+      if(typeof packet.data!=='string'||packet.data.length>5500000||!/^data:image\/(?:jpeg|png|webp);base64,/.test(packet.data))throw Error('Fotografia non valida o troppo grande.');
       const response=await fetch(packet.data),blob=await response.blob();
       if(generation!==qrGeneration)throw Error('Richiesta chiusa.');
       const file=new File([blob],'foto-'+kind+'.jpg',{type:blob.type});
