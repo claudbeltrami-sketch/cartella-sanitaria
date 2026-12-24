@@ -22,10 +22,11 @@ assert.equal(dialogs.length,4);
 const fields=['pas','pad','polso','spirometria_fvc','spirometria_fvc_percentuale','spirometria_fev1','spirometria_fev1_percentuale','spirometria_pef','spirometria_pef_percentuale'];
 const test=(dialog,ocrText,expected)=>{
  const [, , , ,ocr,read,grid,confirm,cancel]=dialog.children;
+ const before=Object.fromEntries(fields.map(id=>[id,nodes.get(id).value]));
  dialog.showModal();ocr.value=ocrText;read.click();
- assert(fields.every(id=>nodes.get(id).value===''),'Values changed before confirmation');
+ assert(fields.every(id=>nodes.get(id).value===before[id]),'Values changed before confirmation');
  cancel.click();assert(!dialog.open);
- assert(fields.every(id=>nodes.get(id).value===''),'Cancel changed clinical fields');
+ assert(fields.every(id=>nodes.get(id).value===before[id]),'Cancel changed clinical fields');
  dialog.showModal();ocr.value=ocrText;read.click();confirm.click();
  assert(!dialog.open);
  for(const [id,value] of Object.entries(expected))assert.equal(nodes.get(id).value,String(value),id);
