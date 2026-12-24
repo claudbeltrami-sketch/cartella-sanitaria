@@ -30,7 +30,7 @@ function spirometry(text){
    // colonne PREDETTO/TEORICO, PRE/POST o percentuali senza intestazione.
    const tail=line.replace(new RegExp('^.*?\\b'+label+'\\b','i'),'').trim();
    const pct=[...tail.matchAll(/(\d{1,3}(?:[.,]\d+)?)\s*%/g)];
-   if(pct.length===1&&!/\\b(?:pred|teoric|previst|post|pre\\s*bd|best|lln|z.score)\\w*/i.test(tail))percent=valid(num(pct[0][1]),1,250);
+   if(pct.length===1&&!/\b(?:pred|teoric|previst|post|pre\s*bd|best|lln|z.score)\w*/i.test(tail))percent=valid(num(pct[0][1]),1,250);
    const withoutPercent=tail.replace(/\d{1,3}(?:[.,]\d+)?\s*%/g,'');
    const candidates=[...withoutPercent.matchAll(/\d{1,3}(?:[.,]\d{1,3})?/g)];
    const ambiguous=/\b(?:pred|predetto|teoric|previst|post|pre\s*bd|best|lln|z.score)\w*/i.test(withoutPercent);
