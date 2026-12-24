@@ -10,4 +10,7 @@ assert.equal(spirometry('FVC 3,50 4,20 83%').fvc,null);
 assert.equal(spirometry('FVC 3,50 4,20 83%').fvc_percentuale,83);
 assert.equal(spirometry('FEV1 PRE 2,80 POST 3,00 91%').fev1,null);
 assert.equal(spirometry('PEF 420').pef,420);
+assert.equal(spirometry('FEV1 PRE 2,80 POST 3,00 91%').fev1_percentuale,null);
+assert.equal(spirometry('FVC PRED 4,20 95%').fvc_percentuale,null);
+assert.equal(pressure('SYS 120\nSYS 180\nDIA 80').sistolica,null);
 console.log('OCR parsing regression tests passed');
