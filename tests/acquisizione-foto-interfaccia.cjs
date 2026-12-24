@@ -9,7 +9,7 @@ for(const id of ['pas','pad','polso','spirometria_fvc','spirometria_fvc_percentu
  assert.ok(section.includes("'"+id+"'"),'Mappatura OCR mancante: '+id);
 }
 assert.ok(section.includes("confirm.onclick=()=>"),'Conferma esplicita assente');
-assert.ok(section.includes("cancel.onclick=()=>dialog.close()"),'Annulla assente');
+assert.ok(section.includes("cancel.onclick=()=>{photoRequest++;dialog.close();}"),'Annulla assente');
 assert.ok(section.includes("dispatchEvent(new Event('input'"),'Notifica input assente');
 assert.ok(section.includes("f.size>15*1024*1024"),'Limite dimensione assente');
 assert.ok(section.includes("typeof window.TextDetector==='function'"),'Controllo TextDetector assente');
