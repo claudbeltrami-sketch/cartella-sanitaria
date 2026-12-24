@@ -4732,9 +4732,10 @@ document.querySelector('.clinical-page').addEventListener('click', event => {
   const confirm=document.createElement('button');confirm.type='button';confirm.textContent='Conferma e inserisci';
   const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Annulla';cancel.onclick=()=>{photoRequest++;dialog.close();};
   let photoRequest=0;
-  photo.onchange=async()=>{
+  photo.onchange=()=>processPhoto(photo.files&&photo.files[0]);
+  async function processPhoto(f){
    const request=++photoRequest;
-   const f=photo.files&&photo.files[0];if(!f)return;
+   if(!f)return;
    if(!/^image\//i.test(f.type)||f.size>15*1024*1024){note.textContent='File non valido: scegli una fotografia di massimo 15 MB.';photo.value='';return;}
    const url=URL.createObjectURL(f);preview.onload=()=>URL.revokeObjectURL(url);preview.onerror=()=>URL.revokeObjectURL(url);preview.src=url;preview.style.display='block';
    note.textContent='Lettura OCR della fotografia in corso...';ocr.value='';Object.values(inputs).forEach(x=>x.value='');
@@ -4771,9 +4772,58 @@ document.querySelector('.clinical-page').addEventListener('click', event => {
   };
   read.onclick=()=>{const result=kind==='pressione'?window.LumenPhotoValues.pressure(ocr.value):window.LumenPhotoValues.spirometry(ocr.value);Object.entries(result).forEach(([key,value])=>{if(inputs[key])inputs[key].value=value??'';});};
   confirm.onclick=()=>{const entries=Object.entries(specs[kind].fields);if(!entries.some(([k])=>inputs[k].value.trim())){alert('Nessun valore da inserire');return;}for(const [key,id] of entries){const target=document.getElementById(id);if(!target||!inputs[key].value.trim())continue;target.value=inputs[key].value;target.dispatchEvent(new Event('input',{bubbles:true}));target.dispatchEvent(new Event('change',{bubbles:true}));}dialog.close();};
+  // Independent QR receiver for each examination. Only the active request can receive.
+  const qrButton=document.createElement('button');qrButton.type='button';qrButton.textContent='📱 QR '+specs[kind].label;
+  const qrStatus=document.createElement('p');qrStatus.setAttribute('role','status');
+  const qrArea=document.createElement('div');qrArea.style.cssText='display:flex;justify-content:center;margin:12px';
+  const qrClose=document.createElement('button');qrClose.type='button';qrClose.textContent='Chiudi QR';
+  const qrDialog=document.createElement('dialog');qrDialog.style.maxWidth='min(94vw,380px)';
+  const qrTitle=document.createElement('h3');qrTitle.textContent='Fotografa '+specs[kind].label+' con iPhone';
+  qrDialog.append(qrTitle,qrStatus,qrArea,qrClose);document.body.append(qrDialog);
+  let receiver=null,qrGeneration=0;
+  function closeReceiver(){
+   qrGeneration++;
+   if(receiver){try{receiver.destroy()}catch(_){} receiver=null;}
+  }
+  qrClose.onclick=()=>{closeReceiver();qrDialog.close()};
+  qrDialog.addEventListener('close',closeReceiver);
+  qrButton.onclick=()=>{
+   if(!window.Peer||!window.QRCode){alert('QR o collegamento iPhone non disponibile. Usa la fotografia salvata.');return;}
+   closeReceiver();const generation=qrGeneration;
+   const token=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+   const identity=[document.getElementById('cognome')?.value||'',document.getElementById('nome')?.value||'',document.getElementById('data_cartella')?.value||''].join('|');
+   qrArea.replaceChildren();qrStatus.textContent='Preparazione QR in corso…';qrDialog.showModal();
+   let peer;
+   try{peer=new Peer(undefined,{config:{iceServers:[{urls:'stun:stun.l.google.com:19302'}]}});receiver=peer;}
+   catch(e){qrStatus.textContent='Collegamento non disponibile: '+e.message;return;}
+   peer.on('open',id=>{
+    if(generation!==qrGeneration)return;
+    const url=new URL('foto-iphone.html',location.href);
+    url.searchParams.set('tipo',kind);url.searchParams.set('peer',id);url.searchParams.set('token',token);
+    new QRCode(qrArea,{text:url.href,width:240,height:240,correctLevel:QRCode.CorrectLevel.M});
+    qrStatus.textContent='Inquadra il QR, scatta e attendi la conferma di ricezione.';
+   });
+   peer.on('error',e=>{if(generation===qrGeneration)qrStatus.textContent='Connessione non riuscita: '+e.message});
+   peer.on('connection',conn=>{
+    conn.on('data',async packet=>{
+     const ack=(ok,error)=>{try{conn.send({type:'LUMEN_PHOTO_ACK_V1',ok,error})}catch(_){}};
+     try{
+      if(generation!==qrGeneration||!qrDialog.open||packet?.type!=='LUMEN_PHOTO_V1'||packet.token!==token||packet.kind!==kind)throw Error('Richiesta scaduta o non corrispondente.');
+      const now=[document.getElementById('cognome')?.value||'',document.getElementById('nome')?.value||'',document.getElementById('data_cartella')?.value||''].join('|');
+      if(now!==identity)throw Error('Cartella cambiata: genera un nuovo QR.');
+      if(typeof packet.data!=='string'||packet.data.length>5500000||!/^data:image\\/(?:jpeg|png|webp);base64,/.test(packet.data))throw Error('Fotografia non valida o troppo grande.');
+      const response=await fetch(packet.data),blob=await response.blob();
+      if(generation!==qrGeneration)throw Error('Richiesta chiusa.');
+      const file=new File([blob],'foto-'+kind+'.jpg',{type:blob.type});
+      ack(true);qrStatus.textContent='Fotografia ricevuta. Controlla i valori prima di confermare.';
+      qrDialog.close();closeReceiver();button.click();await processPhoto(file);
+     }catch(e){ack(false,e.message);if(generation===qrGeneration)qrStatus.textContent=e.message;}
+    });
+   });
+  };
   dialog.append(heading,note,photo,preview,ocr,read,fields,confirm,cancel);document.body.append(dialog);
   button.onclick=()=>{photoRequest++;note.textContent='Seleziona una foto. I valori sono proposte da controllare e confermare.';ocr.value='';photo.value='';preview.style.display='none';Object.values(inputs).forEach(x=>x.value='');dialog.showModal();};
-  anchor.closest('.field,.spirometry-row')?.after(button);
+  anchor.closest('.field,.spirometry-row')?.after(button,qrButton);
  }
  setup('pressione','pas');setup('spirometria','spirometria_fvc');
 })();
