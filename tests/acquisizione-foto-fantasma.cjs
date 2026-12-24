@@ -10,7 +10,7 @@ const nodes=new Map(),events=[];
 function node(tag='input'){
  return {tagName:tag,value:'',style:{},children:[],files:[],open:false,disabled:false,
   append(...xs){this.children.push(...xs)},after(x){this.afterNode=x},
-  setAttribute(){},closest(){return this},dispatchEvent(e){events.push(e.type)},
+  setAttribute(){},addEventListener(){},closest(){return this},dispatchEvent(e){events.push(e.type)},
   showModal(){this.open=true},close(){this.open=false},click(){this.onclick?.()}};
 }
 for(const id of ['pas','pad','polso','spirometria_fvc','spirometria_fvc_percentuale','spirometria_fev1','spirometria_fev1_percentuale','spirometria_pef','spirometria_pef_percentuale'])nodes.set(id,node());
