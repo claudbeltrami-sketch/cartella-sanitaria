@@ -30,6 +30,11 @@
     }
     ctx.putImageData(img,0,0);
     result.push(canvas);
+    // Le cifre LCD possono essere chiare su fondo scuro: prova anche
+    // la polarità inversa senza alterare il file fotografico originale.
+    const inverse=document.createElement('canvas');inverse.width=canvas.width;inverse.height=canvas.height;
+    const ic=inverse.getContext('2d',{willReadFrequently:true});
+    if(ic){const inverted=ic.createImageData(canvas.width,canvas.height);for(let j=0;j<img.data.length;j+=4){const v=255-img.data[j];inverted.data[j]=inverted.data[j+1]=inverted.data[j+2]=v;inverted.data[j+3]=img.data[j+3];}ic.putImageData(inverted,0,0);result.push(inverse);}
    }
    return result;
   }finally{bitmap.close();}
