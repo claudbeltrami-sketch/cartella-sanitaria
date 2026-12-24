@@ -9,9 +9,13 @@
    // Ritagli ampi, sovrapposti: non presuppongono un modello di strumento.
    const regions=[{x:0,y:0,w:1,h:1}];
    if(kind==='pressione')regions.push(
-    {x:.08,y:.12,w:.84,h:.43},{x:.08,y:.37,w:.84,h:.40},{x:.08,y:.62,w:.84,h:.33});
+    {x:.08,y:.12,w:.84,h:.43},{x:.08,y:.37,w:.84,h:.40},{x:.08,y:.62,w:.84,h:.33},
+    // Fasce LCD per la fotografia Omron di riferimento (coordinate relative).
+    {x:.34,y:.42,w:.34,h:.18},{x:.40,y:.58,w:.27,h:.16},{x:.48,y:.73,w:.19,h:.12});
    else regions.push(
-    {x:.04,y:.12,w:.92,h:.38},{x:.04,y:.35,w:.92,h:.32},{x:.04,y:.56,w:.92,h:.34});
+    {x:.04,y:.12,w:.92,h:.38},{x:.04,y:.35,w:.92,h:.32},{x:.04,y:.56,w:.92,h:.34},
+    // Righe del display spirometrico fotografato: valore e percentuale.
+    {x:.27,y:.37,w:.49,h:.10},{x:.27,y:.47,w:.49,h:.10},{x:.27,y:.56,w:.49,h:.10});
    const result=[];
    for(const r of regions){
     const cw=Math.max(1,Math.round(w*r.w)),ch=Math.max(1,Math.round(h*r.h));
