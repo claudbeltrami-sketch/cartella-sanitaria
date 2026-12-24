@@ -19,5 +19,6 @@ jobs:
           node --check acquisizione-foto-valori.js
           node --check tests/acquisizione-foto-valori.cjs
       - name: Test pressione e spirometria
-        run: node tests/acquisizione-foto-valori.cjs
+        run: |
+          node tests/acquisizione-foto-valori.cjs
           node tests/acquisizione-foto-interfaccia.cjs
