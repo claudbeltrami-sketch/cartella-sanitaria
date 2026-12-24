@@ -13,4 +13,5 @@ assert.ok(section.includes("cancel.onclick=()=>dialog.close()"),'Annulla assente
 assert.ok(section.includes("dispatchEvent(new Event('input'"),'Notifica input assente');
 assert.ok(section.includes("f.size>15*1024*1024"),'Limite dimensione assente');
 assert.ok(section.includes("typeof window.TextDetector!=='function'"),'Fallback OCR assente');
+assert.ok(section.includes("window.Tesseract.recognize(f,'ita+eng')"),'Fallback OCR Tesseract assente');
 console.log('Controlli statici interfaccia acquisizione fotografica superati');
