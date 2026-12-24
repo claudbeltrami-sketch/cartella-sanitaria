@@ -3,7 +3,8 @@ const fs=require('node:fs'),vm=require('node:vm');
 const html=fs.readFileSync('index.html','utf8');
 const start=html.lastIndexOf('<script src="acquisizione-foto-preprocess.js"></script>');
 assert(start>=0);
-const script=html.slice(html.indexOf('<script>',start)+8,html.indexOf('</script>',start));
+const scriptStart=html.indexOf('<script>',start)+8;
+const script=html.slice(scriptStart,html.indexOf('</script>',scriptStart));
 const values=require('../acquisizione-foto-valori.js');
 const nodes=new Map(),events=[];
 function node(tag='input'){
