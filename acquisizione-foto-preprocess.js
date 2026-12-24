@@ -1,0 +1,38 @@
+/* Elaborazione locale delle foto OCR, senza upload né salvataggio. */
+(function(root){
+ 'use strict';
+ async function variants(file,kind){
+  const bitmap=await createImageBitmap(file);
+  try{
+   const w=bitmap.width,h=bitmap.height;
+   if(w<80||h<80)throw Error('Immagine troppo piccola');
+   // Ritagli ampi, sovrapposti: non presuppongono un modello di strumento.
+   const regions=[{x:0,y:0,w:1,h:1}];
+   if(kind==='pressione')regions.push(
+    {x:.08,y:.12,w:.84,h:.43},{x:.08,y:.37,w:.84,h:.40},{x:.08,y:.62,w:.84,h:.33});
+   else regions.push(
+    {x:.04,y:.12,w:.92,h:.38},{x:.04,y:.35,w:.92,h:.32},{x:.04,y:.56,w:.92,h:.34});
+   const result=[];
+   for(const r of regions){
+    const cw=Math.max(1,Math.round(w*r.w)),ch=Math.max(1,Math.round(h*r.h));
+    const scale=Math.min(3,Math.max(1,1200/cw));
+    const canvas=document.createElement('canvas');
+    canvas.width=Math.round(cw*scale);canvas.height=Math.round(ch*scale);
+    const ctx=canvas.getContext('2d',{willReadFrequently:true});
+    if(!ctx)continue;
+    ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+    ctx.drawImage(bitmap,Math.round(w*r.x),Math.round(h*r.y),cw,ch,0,0,canvas.width,canvas.height);
+    const img=ctx.getImageData(0,0,canvas.width,canvas.height);
+    for(let i=0;i<img.data.length;i+=4){
+     const gray=.299*img.data[i]+.587*img.data[i+1]+.114*img.data[i+2];
+     const contrast=Math.max(0,Math.min(255,(gray-128)*1.65+128));
+     img.data[i]=img.data[i+1]=img.data[i+2]=contrast;
+    }
+    ctx.putImageData(img,0,0);
+    result.push(canvas);
+   }
+   return result;
+  }finally{bitmap.close();}
+ }
+ root.LumenPhotoPreprocess={variants};
+})(typeof globalThis!=='undefined'?globalThis:this);
