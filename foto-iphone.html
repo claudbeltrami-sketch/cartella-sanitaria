@@ -1,7 +1,100 @@
-<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lumen - Foto strumento</title><style>body{font:17px system-ui;max-width:600px;margin:24px auto;padding:12px}button,input{font:inherit;margin:10px 0;padding:12px}img{max-width:100%;max-height:55vh}p{line-height:1.5}</style><h2>Fotografia strumento</h2><p id="kind"></p><p>Scatta una fotografia oppure selezionane una già presente. Per trasferirla al Mac usa Condividi/AirDrop. La condivisione AirDrop è manuale. L'invio diretto usa una connessione PeerJS che può richiedere servizi esterni di segnalazione; verifica la ricezione sul Mac.</p><input type="file" id="file" accept="image/*" capture="environment"><img id="preview" alt="Anteprima fotografia" hidden><p><button id="share" disabled>Condividi fotografia</button></p><p id="status" role="status"></p><script src="vendor/peerjs-1.5.4.min.js"></script><script>
-const params=new URLSearchParams(location.search),kind=params.get('tipo');document.getElementById('kind').textContent=kind==='pressione'?'Pressione arteriosa':kind==='spirometria'?'Spirometria':'Strumento non specificato';
-let selected;const file=document.getElementById('file'),preview=document.getElementById('preview'),share=document.getElementById('share'),status=document.getElementById('status');
-file.onchange=()=>{selected=file.files?.[0];share.disabled=!selected;if(!selected)return;preview.src=URL.createObjectURL(selected);preview.hidden=false;preview.onload=()=>URL.revokeObjectURL(preview.src);status.textContent='Fotografia selezionata: '+selected.name};
-const peerId=params.get('peer'),token=params.get('token');if(peerId&&token){const send=document.createElement('button');send.textContent='Invia direttamente a Lumen sul Mac';share.after(send);send.disabled=true;send.hidden=true;file.addEventListener('change',()=>{send.disabled=!selected;if(selected)send.click()});send.onclick=async()=>{if(!selected)return;send.disabled=true;status.textContent='Collegamento al Mac…';let peer;try{if(!window.Peer)throw Error('Connessione non disponibile');peer=new Peer(undefined,{config:{iceServers:[{urls:'stun:stun.l.google.com:19302'}]}});await new Promise((resolve,reject)=>{peer.on('open',resolve);peer.on('error',reject)});const conn=peer.connect(peerId,{reliable:true});await new Promise((resolve,reject)=>{conn.on('open',resolve);conn.on('error',reject)});const reader=new FileReader();const data=await new Promise((resolve,reject)=>{reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(selected)});if(data.length>5500000)throw Error('Fotografia troppo grande: riduci la risoluzione');conn.send({type:'LUMEN_PHOTO_V1',token,kind,data});status.textContent='Fotografia inviata automaticamente; attendi conferma sul Mac.';conn.on('data',msg=>{if(msg?.type==='LUMEN_PHOTO_ACK_V1'){status.textContent=msg.ok?'Fotografia ricevuta dal Mac':'Invio non riuscito: '+msg.error;peer.destroy();}});}catch(e){status.textContent='Invio automatico non riuscito: '+e.message+'. Puoi riprovare o usare AirDrop.';send.hidden=false;peer?.destroy();}finally{send.disabled=false}}};
-share.onclick=async()=>{if(!selected)return;try{if(navigator.canShare?.({files:[selected]})){await navigator.share({files:[selected],title:'Lumen - fotografia '+(kind||'strumento')});status.textContent='Condivisione avviata';return;}status.textContent='Condivisione file non supportata: invia la foto dal rullino tramite AirDrop.';}catch(e){status.textContent=e.name==='AbortError'?'Condivisione annullata':'Impossibile condividere: '+e.message}};
-</script></html>
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>LUMEN – Foto strumento</title>
+<style>body{font:17px system-ui;max-width:600px;margin:20px auto;padding:12px}button,input{font:inherit;margin:10px 0;padding:12px;max-width:100%;box-sizing:border-box}img{max-width:100%;max-height:55vh}p{line-height:1.5}button{min-height:44px}</style>
+</head>
+<body>
+<h2>Fotografia strumento</h2><p id="kind"></p>
+<p>Scatta una fotografia o selezionane una già presente. La foto viene inviata direttamente al Mac se il collegamento è disponibile. PeerJS può richiedere Internet per la segnalazione; in alternativa usa Condividi/AirDrop e seleziona la foto sul Mac.</p>
+<input type="file" id="file" accept="image/*" capture="environment" aria-label="Fotografia dello strumento">
+<img id="preview" alt="Anteprima fotografia" hidden>
+<p><button id="send" disabled hidden>Invia al Mac</button> <button id="share" disabled>Condividi fotografia originale</button></p>
+<p id="status" role="status"></p>
+<script src="vendor/peerjs-1.5.4.min.js"></script>
+<script>
+'use strict';
+const params=new URLSearchParams(location.search),kind=params.get('tipo');
+const connection=new URLSearchParams(location.hash.slice(1)),peerId=connection.get('peer'),token=connection.get('token');
+const validKind=['pressione','spirometria'].includes(kind),canSend=validKind&&!!peerId&&/^[a-f0-9]{32}$/.test(token||'');
+const $=id=>document.getElementById(id),file=$('file'),preview=$('preview'),share=$('share'),send=$('send'),status=$('status');
+$('kind').textContent=kind==='pressione'?'Pressione arteriosa':kind==='spirometria'?'Spirometria':'Strumento non specificato. Genera un nuovo QR.';
+let selected=null,previewUrl='',generation=0,activePeer=null,busy=false;
+send.hidden=!canSend;
+function cancelSend(){generation++;if(activePeer){try{activePeer.destroy()}catch(_){}activePeer=null;}busy=false;}
+function releasePreview(){if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl='';}preview.hidden=true;preview.removeAttribute('src');}
+function waitFor(obj,event,ms=12000){
+ return new Promise((resolve,reject)=>{
+  let done=false;
+  const timer=setTimeout(()=>finish(Error('Tempo di collegamento esaurito')),ms);
+  function finish(err,value){if(done)return;done=true;clearTimeout(timer);obj.off?.(event,ok);obj.off?.('error',fail);obj.off?.('close',closed);err?reject(err):resolve(value);}
+  const ok=value=>finish(null,value),fail=e=>finish(e instanceof Error?e:Error(String(e))),closed=()=>finish(Error('Collegamento chiuso'));
+  obj.on(event,ok);obj.on('error',fail);obj.on('close',closed);
+ });
+}
+async function normalizePhoto(original){
+ // Decoding via the native image element supports iOS-provided formats where available.
+ // Always transfer a bounded JPEG copy; keep original for comparison/AirDrop.
+ const url=URL.createObjectURL(original);
+ try{
+  const img=new Image();
+  await new Promise((resolve,reject)=>{let timer=setTimeout(()=>reject(Error('Tempo di lettura foto esaurito')),10000);img.onload=()=>{clearTimeout(timer);resolve();};img.onerror=()=>{clearTimeout(timer);reject(Error('Formato foto non decodificabile: usa JPEG o PNG'));};img.src=url;});
+  if(!img.naturalWidth||!img.naturalHeight)throw Error('Fotografia non valida');
+  const ratio=Math.min(1,2000/Math.max(img.naturalWidth,img.naturalHeight));
+  const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.naturalWidth*ratio));canvas.height=Math.max(1,Math.round(img.naturalHeight*ratio));
+  const ctx=canvas.getContext('2d');if(!ctx)throw Error('Conversione fotografia non disponibile');
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
+  for(const quality of [.92,.78,.62]){
+   const data=canvas.toDataURL('image/jpeg',quality);
+   if(/^data:image\/jpeg;base64,/.test(data)&&data.length<=5500000)return data;
+  }
+  throw Error('Fotografia troppo grande: usa AirDrop');
+ }finally{URL.revokeObjectURL(url);}
+}
+file.onchange=()=>{
+ cancelSend();releasePreview();selected=file.files?.[0]||null;share.disabled=!selected;send.disabled=!selected||!canSend;
+ if(!selected){status.textContent='Nessuna fotografia selezionata.';return;}
+ if(!/^image\//i.test(selected.type)||selected.size<=0||selected.size>15*1024*1024){selected=null;file.value='';share.disabled=send.disabled=true;status.textContent='Seleziona un’immagine di massimo 15 MB.';return;}
+ previewUrl=URL.createObjectURL(selected);preview.src=previewUrl;preview.hidden=false;
+ status.textContent='Fotografia selezionata.';
+ if(canSend)void sendPhoto();
+};
+async function sendPhoto(){
+ if(busy||!selected||!canSend)return;
+ const id=++generation,original=selected;busy=true;send.disabled=true;let peer;
+ try{
+  status.textContent='Preparazione fotografia…';
+  const data=await normalizePhoto(original);if(id!==generation)return;
+  if(!window.Peer)throw Error('Connessione non disponibile');
+  status.textContent='Collegamento al Mac…';
+  peer=new window.Peer(undefined,{config:{iceServers:[{urls:'stun:stun.l.google.com:19302'}]}});activePeer=peer;
+  await waitFor(peer,'open');if(id!==generation)return;
+  const conn=peer.connect(peerId,{reliable:true});
+  await waitFor(conn,'open');if(id!==generation)return;
+  // Register ACK listener before sending. Ignore messages not bound to this token.
+  const ack=new Promise((resolve,reject)=>{
+   let done=false;const timer=setTimeout(()=>finish(Error('Nessuna conferma dal Mac. Genera un nuovo QR o usa AirDrop.')),15000);
+   function finish(err,msg){if(done)return;done=true;clearTimeout(timer);conn.off?.('data',onData);conn.off?.('error',onError);err?reject(err):resolve(msg);}
+   function onData(msg){if(msg?.type==='LUMEN_PHOTO_ACK_V1'&&msg.token===token)finish(null,msg);}
+   function onError(e){finish(e instanceof Error?e:Error(String(e)));}
+   conn.on('data',onData);conn.on('error',onError);
+   try{conn.send({type:'LUMEN_PHOTO_V1',token,kind,data});}catch(e){finish(e);}
+  });
+  status.textContent='Fotografia inviata: attendo conferma dal Mac…';
+  const msg=await ack;if(id!==generation)return;
+  if(!msg.ok)throw Error(msg.error||'Richiesta non accettata');
+  status.textContent='Fotografia ricevuta. Verifica e conferma i valori sul Mac.';
+ }catch(e){if(id===generation)status.textContent='Invio non riuscito: '+e.message+'. Puoi riprovare o usare AirDrop.';}
+ finally{if(peer)try{peer.destroy()}catch(_){} if(id===generation){activePeer=null;busy=false;send.disabled=false;}}
+}
+send.onclick=sendPhoto;
+share.onclick=async()=>{
+ if(!selected)return;
+ try{if(navigator.canShare?.({files:[selected]})){await navigator.share({files:[selected],title:'LUMEN – fotografia strumento'});status.textContent='Condivisione avviata. Controlla la ricezione sul Mac.';return;}status.textContent='Condivisione file non supportata: usa AirDrop dal rullino.';}
+ catch(e){status.textContent=e.name==='AbortError'?'Condivisione annullata':'Impossibile condividere: '+e.message;}
+};
+window.addEventListener('pagehide',()=>{cancelSend();releasePreview();});
+</script>
+</body></html>

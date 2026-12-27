@@ -17,11 +17,11 @@
     // Righe del display spirometrico fotografato: valore e percentuale.
     {x:.27,y:.37,w:.49,h:.10},{x:.27,y:.47,w:.49,h:.10},{x:.27,y:.56,w:.49,h:.10});
    const result=[];
-   for(const r of regions){
+   for(const r of [regions[0],regions[1]]){
     const cw=Math.max(1,Math.round(w*r.w)),ch=Math.max(1,Math.round(h*r.h));
-    const scale=Math.min(3,Math.max(1,1200/cw));
+    const scale=Math.min(2,1600/Math.max(cw,ch));
     const canvas=document.createElement('canvas');
-    canvas.width=Math.round(cw*scale);canvas.height=Math.round(ch*scale);
+    canvas.width=Math.max(1,Math.round(cw*scale));canvas.height=Math.max(1,Math.round(ch*scale));
     const ctx=canvas.getContext('2d',{willReadFrequently:true});
     if(!ctx)continue;
     ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';

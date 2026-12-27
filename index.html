@@ -11,7 +11,7 @@
 <meta http-equiv="Expires" content="0">
 <meta name="lumen-list-build" content="20261012-lista-sessione-v19">
 <meta name="lumen-external-pdf-build" content="20261014-mac-2">
-<meta name="lumen-build" content="20261223-orecchio-svg-2">
+<meta name="lumen-build" content="20261227-ocr-sicurezza-1">
 <script src="prova-storage.js?v=20261108-prova-multicartella-1"></script>
 <script src="ruoli-azienda.js?v=20261007-1"></script>
 <script>
@@ -4707,126 +4707,8 @@ document.querySelector('.clinical-page').addEventListener('click', event => {
  };
 })();
 </script>
-<script src="acquisizione-foto-valori.js"></script>
-<script src="acquisizione-foto-preprocess.js"></script>
-<script>
-(function(){
- 'use strict';
- const specs={
-  pressione:{label:'Pressione',fields:{sistolica:'pas',diastolica:'pad',frequenza:'polso'}},
-  spirometria:{label:'Spirometria',fields:{fvc:'spirometria_fvc',fvc_percentuale:'spirometria_fvc_percentuale',fev1:'spirometria_fev1',fev1_percentuale:'spirometria_fev1_percentuale',pef:'spirometria_pef',pef_percentuale:'spirometria_pef_percentuale'}}
- };
- function setup(kind,anchorId){
-  const anchor=document.getElementById(anchorId);if(!anchor||!window.LumenPhotoValues)return;
-  const button=document.createElement('button');button.type='button';button.textContent='📷 Acquisisci da fotografia ('+specs[kind].label+')';
-  const dialog=document.createElement('dialog');dialog.style.maxWidth='min(94vw,540px)';
-  const heading=document.createElement('h3');heading.textContent='Verifica valori - '+specs[kind].label;
-  const note=document.createElement('p');note.textContent='Seleziona una foto. Se il browser non supporta il riconoscimento, nessun valore verrà letto automaticamente: trascrivi e controlla i valori prima di confermare.';
-  const photo=document.createElement('input');photo.type='file';photo.accept='image/*';photo.setAttribute('aria-label','Fotografia dello strumento');
-  const preview=document.createElement('img');preview.alt='Fotografia da verificare';preview.style.cssText='max-width:100%;max-height:160px;display:none';
-  const ocr=document.createElement('textarea');ocr.rows=5;ocr.placeholder='Testo OCR del display o referto (non viene salvato)';
-  const read=document.createElement('button');read.type='button';read.textContent='Estrai valori dal testo';
-  const fields=document.createElement('div');fields.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:8px';
-  const inputs={};
-  Object.entries(specs[kind].fields).forEach(([key])=>{const wrap=document.createElement('label');wrap.textContent=key.replaceAll('_',' ')+' ';const inp=document.createElement('input');inp.type='number';inp.step='any';inp.style.width='100%';wrap.append(inp);fields.append(wrap);inputs[key]=inp;});
-  const confirm=document.createElement('button');confirm.type='button';confirm.textContent='Conferma e inserisci';
-  const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Annulla';cancel.onclick=()=>{photoRequest++;dialog.close();};
-  let photoRequest=0;
-  photo.onchange=()=>processPhoto(photo.files&&photo.files[0]);
-  async function processPhoto(f){
-   const request=++photoRequest;
-   if(!f)return;
-   if(!/^image\//i.test(f.type)||f.size>15*1024*1024){note.textContent='File non valido: scegli una fotografia di massimo 15 MB.';photo.value='';return;}
-   const url=URL.createObjectURL(f);preview.onload=()=>URL.revokeObjectURL(url);preview.onerror=()=>URL.revokeObjectURL(url);preview.src=url;preview.style.display='block';
-   note.textContent='Lettura OCR della fotografia in corso...';ocr.value='';Object.values(inputs).forEach(x=>x.value='');
-   let text='';
-   if(typeof window.TextDetector==='function'){
-    try{
-     const detector=new window.TextDetector(),bitmap=await createImageBitmap(f);
-     try{const blocks=await detector.detect(bitmap);text=blocks.map(x=>x.rawValue||'').join('\n');}finally{bitmap.close();}
-    }catch(err){console.warn('TextDetector non disponibile per questa foto',err);}
-   }
-   if(!text.trim()&&window.Tesseract&&typeof window.Tesseract.recognize==='function'&&window.LumenPhotoPreprocess){
-    try{
-     const crops=await window.LumenPhotoPreprocess.variants(f,kind);
-     const lines=[];
-     for(const crop of crops){
-      if(request!==photoRequest||!dialog.open)return;
-      const result=await window.Tesseract.recognize(crop,'ita+eng');
-      const candidate=String(result?.data?.text||'').trim();
-      if(candidate)lines.push(candidate);
-     }
-     // OCR dei ritagli resta solo testo da controllare: non assegnare
-     // valori da regioni sovrapposte senza una corrispondenza univoca.
-     if(lines.length){ocr.value=lines.join('\\n--- RITAGLIO ---\\n');note.textContent='Ritagli OCR disponibili: confronta il testo con la foto e premi Estrai valori dal testo soltanto dopo aver corretto eventuali errori.';return;}
-    }catch(err){console.warn('OCR per ritagli non riuscito',err);}
-   }
-   if(!text.trim()&&window.Tesseract&&typeof window.Tesseract.recognize==='function'){
-    try{const result=await window.Tesseract.recognize(f,'ita+eng');text=String(result?.data?.text||'');}
-    catch(err){console.warn('OCR Tesseract non riuscito',err);}
-   }
-   if(request!==photoRequest||!dialog.open)return;
-   ocr.value=text;
-   if(text.trim()){read.click();note.textContent='Valori proposti dall’OCR: verifica ogni campo e correggi prima di confermare.';}
-   else note.textContent='Nessun testo riconosciuto. Controlla la foto e trascrivi i valori, oppure annulla.';
-  };
-  read.onclick=()=>{const result=kind==='pressione'?window.LumenPhotoValues.pressure(ocr.value):window.LumenPhotoValues.spirometry(ocr.value);Object.entries(result).forEach(([key,value])=>{if(inputs[key])inputs[key].value=value==null?'':String(value);});};
-  confirm.onclick=()=>{const entries=Object.entries(specs[kind].fields);if(!entries.some(([k])=>inputs[k].value.trim())){alert('Nessun valore da inserire');return;}for(const [key,id] of entries){const target=document.getElementById(id);if(!target||!inputs[key].value.trim())continue;target.value=inputs[key].value;target.dispatchEvent(new Event('input',{bubbles:true}));target.dispatchEvent(new Event('change',{bubbles:true}));}dialog.close();};
-  // Independent QR receiver for each examination. Only the active request can receive.
-  const qrButton=document.createElement('button');qrButton.type='button';qrButton.textContent='📱 QR '+specs[kind].label;
-  const qrStatus=document.createElement('p');qrStatus.setAttribute('role','status');
-  const qrArea=document.createElement('div');qrArea.style.cssText='display:flex;justify-content:center;margin:12px';
-  const qrClose=document.createElement('button');qrClose.type='button';qrClose.textContent='Chiudi QR';
-  const qrDialog=document.createElement('dialog');qrDialog.style.maxWidth='min(94vw,380px)';
-  const qrTitle=document.createElement('h3');qrTitle.textContent='Fotografa '+specs[kind].label+' con iPhone';
-  qrDialog.append(qrTitle,qrStatus,qrArea,qrClose);document.body.append(qrDialog);
-  let receiver=null,qrGeneration=0;
-  function closeReceiver(){
-   qrGeneration++;
-   if(receiver){try{receiver.destroy()}catch(_){} receiver=null;}
-  }
-  qrClose.onclick=()=>{closeReceiver();qrDialog.close()};
-  qrDialog.addEventListener('close',closeReceiver);
-  qrButton.onclick=()=>{
-   if(!window.Peer||!window.QRCode){alert('QR o collegamento iPhone non disponibile. Usa la fotografia salvata.');return;}
-   closeReceiver();const generation=qrGeneration;
-   const token=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
-   const identity=[document.getElementById('cognome')?.value||'',document.getElementById('nome')?.value||'',document.getElementById('data_cartella')?.value||''].join('|');
-   qrArea.replaceChildren();qrStatus.textContent='Preparazione QR in corso…';qrDialog.showModal();
-   let peer;
-   try{peer=new Peer(undefined,{config:{iceServers:[{urls:'stun:stun.l.google.com:19302'}]}});receiver=peer;}
-   catch(e){qrStatus.textContent='Collegamento non disponibile: '+e.message;return;}
-   peer.on('open',id=>{
-    if(generation!==qrGeneration)return;
-    const url=new URL('foto-iphone.html',location.href);
-    url.searchParams.set('tipo',kind);url.searchParams.set('peer',id);url.searchParams.set('token',token);
-    new QRCode(qrArea,{text:url.href,width:240,height:240,correctLevel:QRCode.CorrectLevel.M});
-    qrStatus.textContent='Inquadra il QR, scatta e attendi la conferma di ricezione.';
-   });
-   peer.on('error',e=>{if(generation===qrGeneration)qrStatus.textContent='Connessione non riuscita: '+e.message});
-   peer.on('connection',conn=>{
-    conn.on('data',async packet=>{
-     const ack=(ok,error)=>{try{conn.send({type:'LUMEN_PHOTO_ACK_V1',ok,error})}catch(_){}};
-     try{
-      if(generation!==qrGeneration||!qrDialog.open||packet?.type!=='LUMEN_PHOTO_V1'||packet.token!==token||packet.kind!==kind)throw Error('Richiesta scaduta o non corrispondente.');
-      const now=[document.getElementById('cognome')?.value||'',document.getElementById('nome')?.value||'',document.getElementById('data_cartella')?.value||''].join('|');
-      if(now!==identity)throw Error('Cartella cambiata: genera un nuovo QR.');
-      if(typeof packet.data!=='string'||packet.data.length>5500000||!/^data:image\/(?:jpeg|png|webp);base64,/.test(packet.data))throw Error('Fotografia non valida o troppo grande.');
-      const response=await fetch(packet.data),blob=await response.blob();
-      if(generation!==qrGeneration)throw Error('Richiesta chiusa.');
-      const file=new File([blob],'foto-'+kind+'.jpg',{type:blob.type});
-      ack(true);qrStatus.textContent='Fotografia ricevuta. Controlla i valori prima di confermare.';
-      qrDialog.close();closeReceiver();button.click();await processPhoto(file);
-     }catch(e){ack(false,e.message);if(generation===qrGeneration)qrStatus.textContent=e.message;}
-    });
-   });
-  };
-  dialog.append(heading,note,photo,preview,ocr,read,fields,confirm,cancel);document.body.append(dialog);
-  button.onclick=()=>{photoRequest++;note.textContent='Seleziona una foto. I valori sono proposte da controllare e confermare.';ocr.value='';photo.value='';preview.style.display='none';Object.values(inputs).forEach(x=>x.value='');dialog.showModal();};
-  anchor.closest('.field,.spirometry-row')?.after(button,qrButton);
- }
- setup('pressione','pas');setup('spirometria','spirometria_fvc');
-})();
-</script>
+<script src="acquisizione-foto-valori.js?v=20261227-ocr-sicurezza-1"></script>
+<script src="acquisizione-foto-preprocess.js?v=20261227-ocr-sicurezza-1"></script>
+<script src="acquisizione-foto-ui.js?v=20261227-ocr-sicurezza-1"></script>
 </body></html>
 
