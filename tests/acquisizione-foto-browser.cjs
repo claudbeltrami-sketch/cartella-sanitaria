@@ -24,11 +24,11 @@ async function run(browser,origin,label){
  const apply=d=>page.evaluate(d=>lumenBatchCertApi.apply(d),d);
  const vals=()=>page.evaluate(keys=>Object.fromEntries(keys.map(k=>[k,document.getElementById(k).value])),keys);
  const current=()=>page.evaluate(()=>lumenBatchCertApi.collect());
- const open=async(kind)=>{await page.getByRole('button',{name:kind==='pressione'?'📷 Acquisisci da fotografia (Pressione)':'📷 Acquisisci da fotografia (Spirometria)',exact:true}).click();const d=page.locator('#lumen-photo-'+kind);await d.waitFor({state:'visible'});return d;};
+ const open=async(kind)=>{if(kind==='spirometria'&&!await page.locator('#lumenSpiroFields').isVisible()){await page.locator('[data-exam=spiro] .lumen-exam-toggle').click();}await page.getByRole('button',{name:kind==='pressione'?'📷 Acquisisci da fotografia (Pressione)':'📷 Acquisisci da fotografia (Spirometria)',exact:true}).click();const d=page.locator('#lumen-photo-'+kind);await d.waitFor({state:'visible'});return d;};
  const parse=async(d,t)=>{await d.locator('textarea').fill(t);await d.getByRole('button',{name:'Estrai valori dal testo'}).click();};
  const confirm=d=>d.getByRole('button',{name:'Conferma e sostituisci valori'}).click();
  const saved=async()=>page.evaluate(async()=>{const a=lumenBatchCertApi;return a.getCartellaRecord(a.cartellaId(a.collect()))});
- await apply(ghost(1));
+ await apply(ghost(1));console.log(label+': opened first ghost');
  await page.evaluate(async()=>{
   const c=document.createElement('canvas');c.width=80;c.height=30;c.getContext('2d').fillRect(2,2,60,2);
   const a=lumenBatchCertApi;a.useWorkerSignature(c.toDataURL());await a.saveToLocalArchive();
@@ -43,6 +43,7 @@ async function run(browser,origin,label){
  await dialog.getByRole('button',{name:'Annulla',exact:true}).click();assert.deepEqual(await vals(),before);
  dialog=await open('pressione');await parse(dialog,'DIA 145');await confirm(dialog);assert(await dialog.isVisible());assert.deepEqual(await vals(),before);
  await parse(dialog,'SYS 125 DIA 82 PUL 67');await confirm(dialog);assert.equal((await vals()).pas,'125');assert.equal((await vals()).pad,'82');
+ console.log(label+': pressure confirmation and cancellation passed');
  // Feed a real synthetic PNG through native file input/preview and the simulated OCR engine.
  const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=600;c.height=480;const x=c.getContext('2d');x.fillStyle='white';x.fillRect(0,0,600,480);x.fillStyle='black';x.font='40px sans-serif';['FVC 3.50 95%','FEV1 2.80 91%','PEF 420 L/min 90%'].forEach((t,i)=>x.fillText(t,15,80+i*120));return c.toDataURL().split(',')[1];});
  await page.evaluate(()=>{window.TextDetector=undefined;window.Tesseract={recognize:async()=>({data:{text:'FVC 3.50 95%\nFEV1 2.80 91%\nPEF 420 L/min 90%'}})};});
@@ -54,6 +55,7 @@ async function run(browser,origin,label){
  await page.evaluate(()=>lumenBatchCertApi.saveToLocalArchive());
  const first=await saved();for(const k of keys)assert.equal(first.data[k],expected[k]);
  assert.equal(first.data.firma_lavoratore_png,sig);assert.deepEqual(first.history.at(-1).data,old.data);
+ console.log(label+': spirometry and first archive save passed');
  // Changing a selected fictional record destroys the pending proposal.
  dialog=await open('pressione');await parse(dialog,'SYS 180 DIA 100');await apply(ghost(2));assert.equal(await dialog.isVisible(),false);assert.equal((await vals()).pas,'110');
  dialog=await open('pressione');await parse(dialog,'SYS 130 DIA 85');await confirm(dialog);await page.evaluate(()=>lumenBatchCertApi.saveToLocalArchive());const second=await saved();assert.equal(second.data.pas,'130');assert.notEqual(first.id,second.id);
@@ -62,6 +64,7 @@ async function run(browser,origin,label){
  assert.deepEqual(firstAgain,first);await apply(firstAgain.data);assert.deepEqual(await vals(),expected);assert.equal((await current()).firma_lavoratore_png,sig);
  const original=await page.evaluate(async()=>{const row=(await lumenAllegatiStorage.list()).find(r=>r.id==='OCR_TEST_PDF');return {hash:row.hash,text:await row.blob.text(),workerKey:row.workerKey};});
  assert.equal(original.workerKey,first.id);assert.match(original.text,/FANTASMA SYNTHETIC/);
+ console.log(label+': two archived ghosts and original re-read passed');
  // Export the real application's full backup, then restore into a fresh isolated
  // ghost context. The production/ordinary sentinel stays in the first context.
  await page.evaluate(()=>window.lumenBackupActions.full());
