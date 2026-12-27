@@ -1,14 +1,20 @@
 /* True browser/IndexedDB integration. Only fictional records, OCR text simulated;
  * no remote signaling, no real medical files, no production origin. */
 'use strict';
-const assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs');
+const assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs'),os=require('node:os');
 const {chromium,webkit}=require('playwright');
 const server=require('./local-server.cjs')(path.resolve(__dirname,'..'));
 const date='2026-12-27';
 const ghost=n=>({lumen_prova:true,cognome:'PROVA',nome:n===1?'FANTASMA':'FANTASMA '+n,codice_fiscale:'',data_nascita:'',data_cartella:date,data_giudizio:date,mansione:'COLLAUDO OCR',pas:'110',pad:'70',polso:'60'});
 const keys=['pas','pad','polso','spirometria_fvc','spirometria_fvc_percentuale','spirometria_fev1','spirometria_fev1_percentuale','spirometria_pef','spirometria_pef_percentuale','spirometria_pef_unita'];
-async function run(browser,origin,label){
- const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,acceptDownloads:true,serviceWorkers:'block'});
+async function run(engine,origin,label){
+ // A persistent temporary profile matches ordinary (non-private) browser storage;
+ // WebKit's nonpersistent contexts may reject Blob writes to IndexedDB.
+ const profile=fs.mkdtempSync(path.join(os.tmpdir(),'lumen-ocr-profile-'));
+ const restoredProfile=fs.mkdtempSync(path.join(os.tmpdir(),'lumen-ocr-restore-'));
+ const options={headless:true,viewport:{width:390,height:844},isMobile:true,hasTouch:true,acceptDownloads:true,serviceWorkers:'block'};
+ const context=await engine.launchPersistentContext(profile,options);let restoredContext;
+ try{
  await context.route('**/*',r=>r.request().url().startsWith(origin)?r.continue():r.abort());
  const real=await context.newPage(),page=await context.newPage(),errors=[];
  for(const p of [real,page]){p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());}
@@ -31,11 +37,11 @@ async function run(browser,origin,label){
  await apply(ghost(1));console.log(label+': opened first ghost');
  await page.evaluate(async()=>{
   const c=document.createElement('canvas');c.width=80;c.height=30;c.getContext('2d').fillRect(2,2,60,2);
-  const a=lumenBatchCertApi;a.useWorkerSignature(c.toDataURL());await a.saveToLocalArchive();
+  const a=lumenBatchCertApi;a.useWorkerSignature(c.toDataURL());try{await a.saveToLocalArchive();}catch(e){throw Error('Initial ghost save: '+(e?.message||String(e)));}
   const storage=lumenAllegatiStorage,db=await storage.open();
   const d=a.collect(),bytes=new TextEncoder().encode('%PDF-1.4\n% FANTASMA SYNTHETIC\n%%EOF');
   const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
-  await new Promise((resolve,reject)=>{const tx=db.transaction(storage.store,'readwrite');tx.objectStore(storage.store).put({id:'OCR_TEST_PDF',kind:'allegato_cartella_v1',workerKey:a.cartellaId(d),visit:d.data_cartella,name:'fantasma.pdf',type:'application/pdf',size:bytes.length,hash,blob:new Blob([bytes],{type:'application/pdf'}),lumen_prova:true});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});db.close();
+  await new Promise((resolve,reject)=>{const tx=db.transaction(storage.store,'readwrite');const req=tx.objectStore(storage.store).put({id:'OCR_TEST_PDF',kind:'allegato_cartella_v1',workerKey:a.cartellaId(d),visit:d.data_cartella,name:'fantasma.pdf',type:'application/pdf',size:bytes.length,hash,blob:new Blob([bytes],{type:'application/pdf'}),lumen_prova:true});tx.oncomplete=resolve;req.onerror=()=>reject(Error('Synthetic PDF put: '+(req.error?.message||req.error?.name||'unknown')));tx.onerror=tx.onabort=()=>reject(Error('Synthetic PDF transaction: '+(tx.error?.message||tx.error?.name||'unknown')));});db.close();
  });
  const old=await saved(),sig=old.data.firma_lavoratore_png;assert.ok(sig);
  const before=await vals();
@@ -71,7 +77,7 @@ async function run(browser,origin,label){
  await page.waitForFunction(()=>document.getElementById('lumenBackupDownload').style.display!=='none'&&!!document.getElementById('lumenBackupDownload').getAttribute('href'));
  const dl=page.waitForEvent('download');await page.locator('#lumenBackupDownload').click();const download=await dl;const backup=fs.readFileSync(await download.path());
  const packet=JSON.parse(backup.toString());assert.equal(packet.lumen_prova,true);assert.equal(packet.contenuto.cartelle.length,2);
- const restoredContext=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
+ restoredContext=await engine.launchPersistentContext(restoredProfile,options);
  await restoredContext.route('**/*',r=>r.request().url().startsWith(origin)?r.continue():r.abort());
  const restored=await restoredContext.newPage();restored.on('dialog',d=>d.accept());restored.on('pageerror',e=>errors.push(e.message));
  await restored.goto(origin+'/?prova=fantasma');await restored.waitForFunction(()=>window.lumenBatchCertApi&&window.lumenStorage.isTest);
@@ -82,6 +88,6 @@ async function run(browser,origin,label){
  assert.deepEqual(await real.evaluate(id=>lumenBatchCertApi.getCartellaRecord(id),sentinel.id),sentinel);
  assert.deepEqual(errors,[]);
  console.log(label+': PASS two ghost records, native file/photo preview, simulated OCR, confirm/cancel, archive reload, signature, original PDF, full backup/restore and ordinary data isolation');
- await restoredContext.close();await context.close();
+ }finally{await restoredContext?.close();await context.close();fs.rmSync(profile,{recursive:true,force:true});fs.rmSync(restoredProfile,{recursive:true,force:true});}
 }
-(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;try{for(const [label,engine] of [['Chromium mobile viewport',chromium],['WebKit mobile viewport',webkit]]){const browser=await engine.launch({headless:true});try{await run(browser,origin,label);}finally{await browser.close();}}}finally{server.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
+(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;try{for(const [label,engine] of [['Chromium mobile viewport',chromium],['WebKit mobile viewport',webkit]]){await run(engine,origin,label);}}finally{server.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
