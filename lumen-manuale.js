@@ -1,7 +1,7 @@
 /* Manuale digitale: non legge alcun dato sanitario e non invoca comandi clinici. */
 (function(){
 'use strict';
-const links={fileLista:'seduta',btnManuale:'seduta',v9Avvia:'seduta',btnConfermaImport:'seduta',v9ConteggioVisite:'conteggi',btnBackupCompleto:'backup',btnSalva:'cartella',btnFirmaLavoratore:'firma',btnCert:'certificati',btnElencoVisiteArchivio:'archivio',btnAllegatiCartella:'allegati',btnStoricoCartaceo:'storico',btnArchivioPdfMac:'backup',btnScadenzario:'scadenzario',lumenBackupVerificaFile:'backup'};
+const links={fileLista:'seduta',btnManuale:'seduta',v9Avvia:'seduta',btnConfermaImport:'seduta',v9ConteggioVisite:'conteggi',btnBackupCompleto:'backup',btnSalva:'cartella',btnFirmaLavoratore:'firma',btnCert:'certificati',btnElencoVisiteArchivio:'archivio',btnAllegatiCartella:'allegati',btnStoricoCartaceo:'storico',btnArchivioPdfMac:'backup',btnScadenzario:'scadenzario',lumenBackupVerificaFile:'backup',btnIntegraBackupArchivio:'backup',btnRipristinaDaArchivio:'backup'};
 // Use only the shipped page markup for command names, never the active chart.
 if (document.getElementById('book') && document.getElementById('toc')) {
   async function showCurrentCommands() {
@@ -34,7 +34,7 @@ if (document.getElementById('book') && document.getElementById('toc')) {
   showCurrentCommands().catch(() => {});
   return;
 }
-const manualUrl = 'manuale-lumen.html?v=20261205-anteprima-firma-1';
+const manualUrl = 'manuale-lumen.html?v=20261228-integra-backup-1';
 let lastField;
 document.addEventListener('focusin',event=>{
   if(event.target.matches('input:not([type=button]):not([type=submit]), textarea, select, [contenteditable=true]')) lastField=event.target;
