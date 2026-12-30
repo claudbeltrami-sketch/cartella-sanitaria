@@ -26,10 +26,23 @@ async function run(engine,name){
   await page.goto(origin);await reveal('#printDestination');assert.equal(await page.locator('#printDestination').inputValue(),'standard');
   await page.selectOption('#printDestination','thermal');await page.reload();await reveal('#printDestination');assert.equal(await page.locator('#printDestination').inputValue(),'thermal');
   await page.evaluate(d=>{const c=document.createElement('canvas');c.width=400;c.height=100;const x=c.getContext('2d');x.font='30px sans-serif';x.fillText('FIRMA TEST',20,60);d.firma_lavoratore_png=c.toDataURL();window.lumenBatchCertApi.apply(d);window.testInitial=JSON.stringify(window.lumenBatchCertApi.collect());window.testStore=JSON.stringify({...localStorage});window.testShareFiles=[];Object.defineProperty(navigator,'canShare',{value:()=>true,configurable:true});Object.defineProperty(navigator,'share',{value:async({files})=>{window.testShareFiles=files;if(window.testCancelShare)throw new DOMException('Cancelled','AbortError')},configurable:true});},fixture);
+  // Collect geometry only (no clinical values) when the renderer fails.
+  await page.evaluate(()=>{
+   const render=window.html2canvas;
+   const box=el=>{const r=el.getBoundingClientRect(),css=el.ownerDocument.defaultView.getComputedStyle(el);return {tag:el.tagName,id:el.id,cls:el.className,display:css.display,visibility:css.visibility,width:r.width,height:r.height}};
+   const ancestors=el=>{const values=[];for(let n=el;n;n=n.parentElement)values.push(box(n));return values};
+   window.thermalDiagnostics=[];
+   window.html2canvas=async(el,options)=>{
+    const diag={source:ancestors(el)};
+    window.thermalDiagnostics.push(diag);
+    const canvas=await render(el,{...options,onclone(doc,clone){diag.clone=ancestors(clone);diag.frame=doc.defaultView.frameElement?box(doc.defaultView.frameElement):null;}});
+    diag.canvas={width:canvas.width,height:canvas.height};return canvas;
+   };
+  });
   for(const [type,generate,button] of [['cartella',null,'btnStampa'],['certificato','btnCert','btnPrintCert'],['consenso','btnConsenso','btnPrintConsenso']]){
    if(generate){await reveal('#'+generate);await page.locator('#'+generate).click();}
    await page.locator('#'+button).click();await page.locator('#thermalDialog').waitFor({state:'visible'});
-   await page.locator('#thermalPrepare').click();try{await page.waitForFunction(()=>/^PDF (PRONTO|NON CREATO)/.test(document.getElementById('thermalStatus').textContent),{},{timeout:45000});assert.match(await page.locator('#thermalStatus').textContent(),/^PDF PRONTO/)}catch(e){console.error('THERMAL STATUS:',await page.locator('#thermalStatus').textContent());console.error('PAGE ERRORS:',errors);await page.screenshot({path:path.join(out,`thermal-${name}-error.png`)});throw e}
+   await page.locator('#thermalPrepare').click();try{await page.waitForFunction(()=>/^PDF (PRONTO|NON CREATO)/.test(document.getElementById('thermalStatus').textContent),{},{timeout:45000});assert.match(await page.locator('#thermalStatus').textContent(),/^PDF PRONTO/)}catch(e){console.error('THERMAL STATUS:',await page.locator('#thermalStatus').textContent());console.error('PAGE ERRORS:',errors);console.error('RENDER GEOMETRY:',JSON.stringify(await page.evaluate(()=>window.thermalDiagnostics)));await page.screenshot({path:path.join(out,`thermal-${name}-error.png`)});throw e}
    const download=page.waitForEvent('download');await page.locator('#thermalDownload').click();await(await download).saveAs(path.join(out,`thermal-${name}-${type}.pdf`));
    await page.locator('#thermalShare').click();assert.equal(await page.evaluate(()=>window.testShareFiles[0].type),'application/pdf');assert.match(await page.locator('#thermalStatus').textContent(),/Condivisione completata/);
    await page.evaluate(()=>window.testCancelShare=true);await page.locator('#thermalShare').click();assert.match(await page.locator('#thermalStatus').textContent(),/annullata/);await page.evaluate(()=>window.testCancelShare=false);
