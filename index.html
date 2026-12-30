@@ -11,7 +11,7 @@
 <meta http-equiv="Expires" content="0">
 <meta name="lumen-list-build" content="20261012-lista-sessione-v19">
 <meta name="lumen-external-pdf-build" content="20261014-mac-2">
-<meta name="lumen-build" content="20261230-stampa-a4-2">
+<meta name="lumen-build" content="20261230-stampa-a4-3">
 <script src="prova-storage.js?v=20261108-prova-multicartella-1"></script>
 <script src="ruoli-azienda.js?v=20261007-1"></script>
 <script>
@@ -363,6 +363,11 @@ h1{font-size:20px;text-align:center;margin:0 0 2px}h2{font-size:14px;text-align:
  .print-cartella .surveillance-page .spirometry-chart svg{height:22mm;max-height:22mm}
  .print-cartella .surveillance-page .spirometry-chart svg text{font-size:16px}
  .print-cartella .surveillance-page .spirometry-chart-title{font-size:10px}
+ /* Short clinical findings need one readable line, not a 42px empty box.
+    Keep multiline findings unconstrained and splittable on later sheets. */
+ .print-cartella .clinical-page .clinical-finding .lumen-print-multiline{min-height:20px;padding:3px;line-height:1.2}
+ .print-cartella .clinical-page .clinical-finding>label{margin-bottom:2px}
+
 }
 </style>
 <style id="lumen-cartella-page-size" media="not all">
@@ -4598,7 +4603,7 @@ const css=document.createElement('style');css.textContent='.lumen-pathological-h
  }).catch(error=>console.warn('LUMEN: recupero attività aziendali non disponibile',error));
 })();
 </script>
-<script src="lumen-manuale.js?v=20261230-stampa-a4-2"></script>
+<script src="lumen-manuale.js?v=20261230-stampa-a4-3"></script>
 <style>
 .clinical-page .clinical-normal {display:none;align-self:flex-start;width:fit-content;margin:2px 0;padding:4px 8px;font-size:.8rem}
 .clinical-page :placeholder-shown + .clinical-normal {display:inline-block}

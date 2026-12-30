@@ -8,7 +8,7 @@ Object.assign(fixture,{nome:'FANTASMA',codice_fiscale:'',data_nascita:'',lumen_p
  audio_dx_500:'20',audio_dx_1000:'30',audio_dx_2000:'45',audio_dx_4000:'30',
  audio_sx_500:'25',audio_sx_1000:'35',audio_sx_2000:'55',audio_sx_4000:'35',
  spirometria_fvc:'4,75',spirometria_fvc_percentuale:'85',spirometria_fev1:'3,52',spirometria_fev1_percentuale:'80',
- spirometria_pef:'2,3',spirometria_pef_percentuale:'20'});
+ spirometria_pef:'2,3',spirometria_pef_percentuale:'20',accertamenti_integrativi:'ACCERTAMENTO FITTIZIO',valutazioni_conclusive:'VALUTAZIONE FITTIZIA'});
 const server=require('./local-server.cjs')(root,{syntheticDoctorSignature:true});
 const examFields=['audio_dx_500','audio_dx_1000','audio_dx_2000','audio_dx_4000',
  'audio_sx_500','audio_sx_1000','audio_sx_2000','audio_sx_4000','audiometria_esito','audiometria_difetto',
@@ -105,7 +105,10 @@ if not int(sys.argv[3]):
   assert s in t,s
  for s in ['Conferma valori audiometrici','Valori audiometrici confermati','Occhiali abituali','Controllo oculistico','CONFERMA ESITO']:
   assert s.casefold() not in t.casefold(),s
- assert '5. ESAME CLINICO GENERALE' in p[3].get_text()
+ clinical=p[3].get_text()
+for s in ['5. ESAME CLINICO GENERALE','6. ACCERTAMENTI INTEGRATIVI','7. VALUTAZIONI CONCLUSIVE','ACCERTAMENTO FITTIZIO','VALUTAZIONE FITTIZIA']:
+ assert s in clinical,s
+assert '8. GIUDIZIO DI IDONEITÀ' in p[4].get_text()
 `,pdf,path.join(out,`exams-${scale}.png`),process.env.BASELINE?'1':'0'],{stdio:'inherit'});
     }
     await finishPrint(page,before);
@@ -132,7 +135,10 @@ assert len(p)==5,len(p)
 t=p[2].get_text()
 for s in ['ERS/ECSC 1993','AUDIOGRAMMA INDICATIVO','CURVA VOLUME','CURVA FLUSSO','Periodicità protocollo']:
  assert s in t,s
-assert '5. ESAME CLINICO GENERALE' in p[3].get_text()
+clinical=p[3].get_text()
+for s in ['5. ESAME CLINICO GENERALE','6. ACCERTAMENTI INTEGRATIVI','7. VALUTAZIONI CONCLUSIVE','ACCERTAMENTO FITTIZIO','VALUTAZIONE FITTIZIA']:
+ assert s in clinical,s
+assert '8. GIUDIZIO DI IDONEITÀ' in p[4].get_text()
 `,pdf]);
    }
    await finishPrint(page,autoBefore);
@@ -141,6 +147,7 @@ assert '5. ESAME CLINICO GENERALE' in p[3].get_text()
    // Compaction may not crop a longer clinician-edited interpretation.
    if(name==='chromium')for(const scale of [1,1.25]){
     await page.locator('#audiometria_interpretazione').fill(Array.from({length:65},(_,i)=>`NOTA AUDIO ${String(i+1).padStart(3,'0')}: TESTO FITTIZIO DA CONSERVARE IN STAMPA.`).join('\n'));
+    await page.locator('#cuore').fill(Array.from({length:35},(_,i)=>`NOTA CLINICA ${String(i+1).padStart(3,'0')}: TESTO FITTIZIO DA CONSERVARE IN STAMPA.`).join('\n'));
     const longBefore=await examSnapshot(page);
     await printExams(page,scale);
     const pdf=path.join(out,`exams-long-${scale}.pdf`);
@@ -148,6 +155,7 @@ assert '5. ESAME CLINICO GENERALE' in p[3].get_text()
     execFileSync('python',['-c',`import fitz,sys
 p=fitz.open(sys.argv[1]);t=chr(10).join(x.get_text() for x in p)
 for i in range(1,66): assert f'NOTA AUDIO {i:03d}:' in t,i
+for i in range(1,36): assert f'NOTA CLINICA {i:03d}:' in t,i
 for s in ['FVC 4.75 L','Periodicità protocollo','5. ESAME CLINICO GENERALE']: assert s in t,s
 `,pdf]);
     await finishPrint(page,longBefore);
