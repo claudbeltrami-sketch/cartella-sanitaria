@@ -57,10 +57,14 @@ async function finishPrint(page,before){
  try{for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   const browser=await engine.launch();
   try{
-   const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,deviceScaleFactor:3});
-   const errors=[];page.on('pageerror',e=>errors.push(e.message));
-   const origin=`http://127.0.0.1:${server.address().port}`;
-   await page.route('**/*',r=>r.request().url().startsWith(origin)?r.continue():r.abort());
+   const errors=[],origin=`http://127.0.0.1:${server.address().port}`;
+   async function freshPage(){
+    const p=await browser.newPage({viewport:{width:390,height:844},isMobile:true,deviceScaleFactor:3});
+    p.on('pageerror',e=>errors.push(e.message));
+    await p.route('**/*',r=>r.request().url().startsWith(origin)?r.continue():r.abort());
+    return p;
+   }
+   let page=await freshPage();
    await page.goto(origin+'/?prova=fantasma');
    await page.waitForFunction(()=>window.lumenBatchCertApi&&document.getElementById('nome').value==='FANTASMA');
    await page.evaluate(d=>window.lumenBatchCertApi.apply(d),fixture);
@@ -120,6 +124,7 @@ assert '19/10/2027' in p[4].get_text(),'Next visit date must be printed as one r
     assert.equal(await page.locator('#btnConfermaAudiometria').isVisible(),true);
    }
    // A fresh browser context contains only synthetic data. Fantasma deliberately has no birth date.
+   await page.close();page=await freshPage();
    await page.goto(origin);await page.waitForFunction(()=>window.lumenBatchCertApi&&window.lumenSpirometriaPercentuali);
    await page.evaluate(d=>window.lumenBatchCertApi.apply(d),{...fixture,lumen_prova:false,sesso:'M',altezza:'175',data_nascita:'1951-01-01',data_giudizio:'2026-10-03',spirometria_fvc_percentuale:'',spirometria_fev1_percentuale:'',spirometria_pef_percentuale:''});
    const autoBefore=await examSnapshot(page);
@@ -151,6 +156,7 @@ assert '19/10/2027' in p[4].get_text(),'Next visit date must be printed as one r
    // Only Chromium produces PDF files; do not navigate WebKit again for an
    // unused fixture after completing its layout and lifecycle assertions.
    if(name==='chromium'){
+    await page.close();page=await freshPage();
     await page.goto(origin+'/?prova=fantasma');await page.waitForFunction(()=>window.lumenBatchCertApi&&document.getElementById('nome').value==='FANTASMA');
     await page.evaluate(d=>window.lumenBatchCertApi.apply(d),fixture);
     // Compaction may not crop a longer clinician-edited interpretation.

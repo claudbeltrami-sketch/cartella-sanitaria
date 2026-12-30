@@ -39,8 +39,25 @@ async function run(engine,name){
     diag.canvas={width:canvas.width,height:canvas.height};return canvas;
    };
   });
+  const snapshot=()=>page.evaluate(async()=>({data:window.lumenBatchCertApi.collect(),storage:{...localStorage},record:await window.lumenBatchCertApi.getCartellaRecord('CF_TSTPRV80A01H501X')}));
+  function unchanged(before,after,context){
+   for(const section of ['data','storage']){
+    const changed=[...new Set([...Object.keys(before[section]),...Object.keys(after[section])])].filter(key=>JSON.stringify(before[section][key])!==JSON.stringify(after[section][key]));
+    assert.deepEqual(changed,[],`${context}: unchanged ${section} keys`);
+   }
+   assert.equal(JSON.stringify(after.record),JSON.stringify(before.record),`${context}: saved record and history unchanged`);
+  }
   for(const [type,generate,button] of [['cartella',null,'btnStampa'],['certificato','btnCert','btnPrintCert'],['consenso','btnConsenso','btnPrintConsenso']]){
    if(generate){await reveal('#'+generate);await page.locator('#'+generate).click();}
+   await page.locator('#'+button).waitFor({state:'visible'});
+   // GENERA CERTIFICATO intentionally saves the record, before PRINT opens.
+   // Preserve the saved result, including history, throughout actual export.
+   const before=await snapshot();
+   assert.equal(JSON.stringify(before.data),await page.evaluate(()=>window.testInitial),'Generation must preserve form values');
+   if(type==='certificato'){
+    assert.ok(before.record,'Certificate generation saved the synthetic record');
+    assert.equal(before.record.data.firma_lavoratore_png,before.data.firma_lavoratore_png,'Saved signature matches form');
+   }
    await page.locator('#'+button).click();await page.locator('#thermalDialog').waitFor({state:'visible'});
    await page.locator('#thermalPrepare').click();try{await page.waitForFunction(()=>/^PDF (PRONTO|NON CREATO)/.test(document.getElementById('thermalStatus').textContent),{},{timeout:45000});assert.match(await page.locator('#thermalStatus').textContent(),/^PDF PRONTO/)}catch(e){console.error('THERMAL STATUS:',await page.locator('#thermalStatus').textContent());console.error('PAGE ERRORS:',errors);console.error('RENDER GEOMETRY:',JSON.stringify(await page.evaluate(()=>window.thermalDiagnostics)));await page.screenshot({path:path.join(out,`thermal-${name}-error.png`)});throw e}
    const download=page.waitForEvent('download');await page.locator('#thermalDownload').click();await(await download).saveAs(path.join(out,`thermal-${name}-${type}.pdf`));
@@ -55,8 +72,7 @@ async function run(engine,name){
     await page.screenshot({path:path.join(out,`thermal-${name}-dialog.png`)});
    }
    await page.locator('#thermalClose').click();assert.equal(await page.locator('iframe[title="Preparazione PDF"]').count(),0);
-   assert.equal(await page.evaluate(()=>JSON.stringify(window.lumenBatchCertApi.collect())===window.testInitial),true,'Export must not alter form values');
-   assert.equal(await page.evaluate(()=>JSON.stringify({...localStorage})===window.testStore),true,'Export must not alter saved records');
+   unchanged(before,await snapshot(),`Thermal ${type}`);
    console.log(`PASS ${name}: thermal ${type} PDF, share, cancellation, unchanged records`);
    if(type==='certificato')await page.locator('#btnTorna').click();
   }
@@ -69,6 +85,7 @@ async function run(engine,name){
    window.thermalDiagnostics=[];window.testInitial=JSON.stringify(api.collect());window.testStore=JSON.stringify({...localStorage});
   });
   assert.equal(await page.locator('.lumen-audit-print').getAttribute('hidden'),null,'The populated optional page exists');
+  const auditBefore=await snapshot();
   await page.locator('#btnStampa').click();await page.locator('#thermalDialog').waitFor({state:'visible'});
   await page.locator('#thermalPrepare').click();await page.waitForFunction(()=>/^PDF (PRONTO|NON CREATO)/.test(document.getElementById('thermalStatus').textContent),{},{timeout:45000});assert.match(await page.locator('#thermalStatus').textContent(),/^PDF PRONTO/);
   const auditDiagnostics=await page.evaluate(()=>window.thermalDiagnostics);
@@ -77,7 +94,7 @@ async function run(engine,name){
   assert.ok(auditDiagnostics[5].canvas.height>0,'Filled AUDIT-C has real render content');
   const auditDownload=page.waitForEvent('download');await page.locator('#thermalDownload').click();await(await auditDownload).saveAs(path.join(out,`thermal-${name}-audit.pdf`));
   await page.locator('#thermalClose').click();
-  assert.equal(await page.evaluate(()=>JSON.stringify(window.lumenBatchCertApi.collect())===window.testInitial && JSON.stringify({...localStorage})===window.testStore),true,'Filled AUDIT-C and draft unchanged after thermal print');
+  unchanged(auditBefore,await snapshot(),'Filled AUDIT-C');
   console.log(`PASS ${name}: thermal filled AUDIT-C included, unchanged data`);
   await reveal('#printDestination');await page.selectOption('#printDestination','standard');await page.evaluate(()=>window.print=()=>window.testPrinted=true);await page.locator('#btnStampa').click();assert.equal(await page.evaluate(()=>window.testPrinted),true);assert.equal(await page.locator('#thermalDialog').isVisible(),false);
   assert.deepEqual(errors,[]);
