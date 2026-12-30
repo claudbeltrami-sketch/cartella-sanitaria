@@ -64,6 +64,18 @@ async function createPdf(type,source,token){
  }
  if(!window.html2canvas||!window.jspdf?.jsPDF)throw new Error('Modulo PDF non disponibile. Ricarica LUMEN con la connessione attiva.');
  const copy=source.cloneNode(true);textFields(source,copy);copy.querySelectorAll('script,.toolbar,.cf-helper,.altezza-temporary').forEach(n=>n.remove());copy.classList.remove('hidden');copy.style.display='block';
+ if(type==='cartella'){
+  // Optional report pages (e.g. AUDIT-C) are intentionally hidden when
+  // unfilled. Remove only those top-level pages from the detached clone,
+  // before the thermal CSS forces every retained page to be visible.
+  copy.querySelectorAll(':scope > .page[hidden]').forEach(page=>page.remove());
+  // Match native beforeprint placement without dispatching events or moving
+  // anything in the live clinical record. textFields has already copied all
+  // input values in their original order.
+  const audio=copy.querySelector('.surveillance-page [data-exam="audio"]');
+  const spiro=copy.querySelector('[data-exam="spiro"]');
+  if(audio&&spiro)audio.after(spiro);
+ }
  const styles=[...document.querySelectorAll('style')].map(n=>n.textContent.replace(/@media\s+print\b/g,'@media all')).join('\n');
  const frame=document.createElement('iframe');frame.title='Preparazione PDF';frame.setAttribute('aria-hidden','true');frame.style.cssText='position:fixed;left:-12000px;top:0;width:820px;height:1200px;border:0;pointer-events:none';document.body.appendChild(frame);
  try{

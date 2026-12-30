@@ -4,9 +4,9 @@ import fitz, base64, io
 from PIL import Image, ImageDraw
 root=Path('tmp/print-layout')
 for engine in ['chromium','webkit']:
- for kind in ['cartella','certificato','consenso']:
+ for kind in ['cartella','certificato','consenso','audit']:
   path=root/f'thermal-{engine}-{kind}.pdf';doc=fitz.open(path)
-  assert len(doc)>=(5 if kind=='cartella' else 1), (path,len(doc))
+  assert len(doc)>=(6 if kind=='audit' else 5 if kind=='cartella' else 1), (path,len(doc))
   thumbs=[]
   for i,page in enumerate(doc):
    assert abs(page.rect.width-595.28)<1 and abs(page.rect.height-841.89)<1

@@ -33,7 +33,7 @@ async function run(engine,name){
    const ancestors=el=>{const values=[];for(let n=el;n;n=n.parentElement)values.push(box(n));return values};
    window.thermalDiagnostics=[];
    window.html2canvas=async(el,options)=>{
-    const diag={source:ancestors(el)};
+    const diag={source:ancestors(el),audit:el.classList.contains('lumen-audit-print'),spiro:!!el.querySelector('[data-exam=spiro]'),auditMarker:el.classList.contains('lumen-audit-print')&&el.textContent.includes('VALUTAZIONE FITTIZIA AUDIT-C')};
     window.thermalDiagnostics.push(diag);
     const canvas=await render(el,{...options,onclone(doc,clone){diag.clone=ancestors(clone);diag.frame=doc.defaultView.frameElement?box(doc.defaultView.frameElement):null;}});
     diag.canvas={width:canvas.width,height:canvas.height};return canvas;
@@ -46,7 +46,14 @@ async function run(engine,name){
    const download=page.waitForEvent('download');await page.locator('#thermalDownload').click();await(await download).saveAs(path.join(out,`thermal-${name}-${type}.pdf`));
    await page.locator('#thermalShare').click();assert.equal(await page.evaluate(()=>window.testShareFiles[0].type),'application/pdf');assert.match(await page.locator('#thermalStatus').textContent(),/Condivisione completata/);
    await page.evaluate(()=>window.testCancelShare=true);await page.locator('#thermalShare').click();assert.match(await page.locator('#thermalStatus').textContent(),/annullata/);await page.evaluate(()=>window.testCancelShare=false);
-   if(type==='cartella')await page.screenshot({path:path.join(out,`thermal-${name}-dialog.png`)});
+   if(type==='cartella'){
+    const d=await page.evaluate(()=>window.thermalDiagnostics);
+    assert.equal(d.length,5,'No optional hidden AUDIT-C page may be rendered');
+    assert.equal(d.some(x=>x.audit),false);
+    assert.equal(d[2].spiro,true,'Thermal spirometry must appear on the exam sheet');
+    assert.equal(d[3].spiro,false,'Thermal spirometry must not be duplicated on the clinical sheet');
+    await page.screenshot({path:path.join(out,`thermal-${name}-dialog.png`)});
+   }
    await page.locator('#thermalClose').click();assert.equal(await page.locator('iframe[title="Preparazione PDF"]').count(),0);
    assert.equal(await page.evaluate(()=>JSON.stringify(window.lumenBatchCertApi.collect())===window.testInitial),true,'Export must not alter form values');
    assert.equal(await page.evaluate(()=>JSON.stringify({...localStorage})===window.testStore),true,'Export must not alter saved records');
@@ -54,7 +61,25 @@ async function run(engine,name){
    if(type==='certificato')await page.locator('#btnTorna').click();
   }
   // Changing printer back to standard must restore the original handler.
-  await page.locator('#btnTornaConsenso').click();await reveal('#printDestination');await page.selectOption('#printDestination','standard');await page.evaluate(()=>window.print=()=>window.testPrinted=true);await page.locator('#btnStampa').click();assert.equal(await page.evaluate(()=>window.testPrinted),true);assert.equal(await page.locator('#thermalDialog').isVisible(),false);
+  await page.locator('#btnTornaConsenso').click();
+  // A populated, entirely synthetic AUDIT-C must not be removed.
+  await page.evaluate(()=>{
+   const api=window.lumenBatchCertApi;
+   api.apply({...api.collect(),lumenAuditValue:JSON.stringify({version:1,model:'modello-utente-ISS-frequenze',answers:[0,1,2],outcome:'VALUTAZIONE FITTIZIA AUDIT-C',informed:true})});
+   window.thermalDiagnostics=[];window.testInitial=JSON.stringify(api.collect());window.testStore=JSON.stringify({...localStorage});
+  });
+  assert.equal(await page.locator('.lumen-audit-print').getAttribute('hidden'),null,'The populated optional page exists');
+  await page.locator('#btnStampa').click();await page.locator('#thermalDialog').waitFor({state:'visible'});
+  await page.locator('#thermalPrepare').click();await page.waitForFunction(()=>/^PDF (PRONTO|NON CREATO)/.test(document.getElementById('thermalStatus').textContent),{},{timeout:45000});assert.match(await page.locator('#thermalStatus').textContent(),/^PDF PRONTO/);
+  const auditDiagnostics=await page.evaluate(()=>window.thermalDiagnostics);
+  assert.equal(auditDiagnostics.length,6,'Filled AUDIT-C is the sixth logical sheet');
+  assert.equal(auditDiagnostics[5].auditMarker,true,'The printed optional page contains the synthetic clinician assessment');
+  assert.ok(auditDiagnostics[5].canvas.height>0,'Filled AUDIT-C has real render content');
+  const auditDownload=page.waitForEvent('download');await page.locator('#thermalDownload').click();await(await auditDownload).saveAs(path.join(out,`thermal-${name}-audit.pdf`));
+  await page.locator('#thermalClose').click();
+  assert.equal(await page.evaluate(()=>JSON.stringify(window.lumenBatchCertApi.collect())===window.testInitial && JSON.stringify({...localStorage})===window.testStore),true,'Filled AUDIT-C and draft unchanged after thermal print');
+  console.log(`PASS ${name}: thermal filled AUDIT-C included, unchanged data`);
+  await reveal('#printDestination');await page.selectOption('#printDestination','standard');await page.evaluate(()=>window.print=()=>window.testPrinted=true);await page.locator('#btnStampa').click();assert.equal(await page.evaluate(()=>window.testPrinted),true);assert.equal(await page.locator('#thermalDialog').isVisible(),false);
   assert.deepEqual(errors,[]);
  }finally{await browser.close()}
 }
