@@ -6,7 +6,7 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'tmp/print-layout');
 fs.mkdirSync(out,{recursive:true});
 const fixture=vm.runInNewContext('('+fs.readFileSync(path.join(__dirname,'print-layout.cjs'),'utf8').match(/const fixture=(\{[\s\S]*?\n\});/)[1]+')');
 Object.assign(fixture,{nome:'FANTASMA',codice_fiscale:'',data_nascita:'',lumen_prova:true});
-const server=require('./local-server.cjs')(root);
+const server=require('./local-server.cjs')(root,{syntheticDoctorSignature:true});
 (async()=>{
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
  try{for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){

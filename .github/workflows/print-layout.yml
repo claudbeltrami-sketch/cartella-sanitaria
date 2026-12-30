@@ -2,8 +2,8 @@ name: Verifica stampa cartella A4
 
 on:
   push:
-    branches: [main, fix/stampa-cartella-a4-20260912, fix/firme-20260915, feature/stampante-termica-20260915]
-    paths: [index.html, spirometria-percentuali.js, tests/spirometria-percentuali.cjs, tests/print-exams.cjs, thermal-print.js, tests/thermal-print.cjs, tests/verify-thermal-pdfs.py, tests/signature-handoff.cjs, tests/print-layout.cjs, tests/print-fantasma.cjs, tests/verify-print-pdfs.py, .github/workflows/print-layout.yml]
+    branches: [main, fix/stampa-cartella-a4-20260912, fix/firme-20260915, feature/stampante-termica-20260915, collaudo-stampa-a4-125-20261230]
+    paths: [index.html, esami-compatti.js, tests/local-server.cjs, spirometria-percentuali.js, tests/spirometria-percentuali.cjs, tests/print-exams.cjs, thermal-print.js, tests/thermal-print.cjs, tests/verify-thermal-pdfs.py, tests/signature-handoff.cjs, tests/print-layout.cjs, tests/print-fantasma.cjs, tests/verify-print-pdfs.py, .github/workflows/print-layout.yml]
   workflow_dispatch:
 
 permissions:
@@ -52,5 +52,7 @@ jobs:
         if: always()
         with:
           name: verifica-stampa-a4
-          path: tmp/print-layout/
+          path: |
+            tmp/print-layout/
+            tmp/print-exams/
           retention-days: 7

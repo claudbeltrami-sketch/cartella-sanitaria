@@ -3,7 +3,7 @@ const fs=require('node:fs'),http=require('node:http'),path=require('node:path'),
 const root=path.resolve(__dirname,'..'),out=path.join(root,'tmp/print-layout');fs.mkdirSync(out,{recursive:true});
 const fixture=vm.runInNewContext('('+fs.readFileSync(path.join(__dirname,'print-layout.cjs'),'utf8').match(/const fixture=(\{[\s\S]*?\n\});/)[1]+')');
 const libraries={html2canvas:fs.readFileSync(require.resolve('html2canvas/dist/html2canvas.min.js'),'utf8'),jspdf:fs.readFileSync(require.resolve('jspdf/dist/jspdf.umd.min.js'),'utf8')};
-const server=require('./local-server.cjs')(root);
+const server=require('./local-server.cjs')(root,{syntheticDoctorSignature:true});
 async function run(engine,name){
  const browser=await engine.launch({headless:true});
  try{

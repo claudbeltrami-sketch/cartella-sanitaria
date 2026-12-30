@@ -4,7 +4,7 @@ const fs=require('node:fs'),http=require('node:http'),path=require('node:path');
 const assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..'),out=path.join(root,'tmp/print-layout');
 fs.mkdirSync(out,{recursive:true});
-const server=require('./local-server.cjs')(root);
+const server=require('./local-server.cjs')(root,{syntheticDoctorSignature:true});
 const fixture={
  cognome:'PROVA',nome:'COLLAUDO',luogo_nascita:'ROMA',data_nascita:'1980-01-01',sesso:'M',
  codice_fiscale:'TSTPRV80A01H501X',domicilio:'INDIRIZZO FITTIZIO PER COLLAUDO',telefono:'0000000000',
@@ -36,9 +36,9 @@ async function snapshot(page){return page.evaluate(async()=>({
  fields:document.querySelectorAll('#cartellaForm input,#cartellaForm select,#cartellaForm textarea').length
 }));}
 async function readyImages(page){await page.evaluate(async()=>{await document.fonts.ready;await Promise.all([...document.querySelectorAll('#cartellaForm img[src]')].map(i=>i.decode()));});}
-async function prepare(page){
+async function prepare(page,scale=1){
  // Match the A4 content area for DOM measurements; PDF pagination uses @page.
- await page.setViewportSize({width:Math.round(186*96/25.4),height:1100});
+ await page.setViewportSize({width:scale===1?Math.round(186*96/25.4):Math.floor(186*96/25.4/scale),height:1100});
  await page.emulateMedia({media:'print'});
  await page.evaluate(()=>{document.body.className='print-cartella';window.dispatchEvent(new Event('beforeprint'));});
  await readyImages(page);
@@ -100,6 +100,7 @@ async function run(engine,name,viewport){
  assert.equal(await page.locator('#cognome').inputValue(),'PROVA');
  assert.ok(await page.locator('#cartellaFinaleWorkerSignature').getAttribute('src'),'Reopened worker signature');
  const before=await snapshot(page);
+ const signedImage=await page.locator('#cartellaFinaleWorkerSignature').getAttribute('src');
  await prepare(page);
  const layout=await metrics(page);
  fs.writeFileSync(path.join(out,`${name}-metrics.json`),JSON.stringify(layout,null,2));
@@ -107,6 +108,15 @@ async function run(engine,name,viewport){
  if(name.startsWith('chromium'))await page.pdf({path:path.join(out,`${name}-standard.pdf`),preferCSSPageSize:true,printBackground:true});
  await cleanup(page);
  assert.deepEqual(await snapshot(page),before,'Printing must not modify records, stored signatures, fields or archive history');
+ // Repeat enlarged printing on the real reopened, signed synthetic record.
+ await prepare(page,1.25);
+ const large=await metrics(page);
+ fs.writeFileSync(path.join(out,`${name}-125-metrics.json`),JSON.stringify(large,null,2));
+ assert.ok(large[2].height<277*96/25.4/1.25,`${name}: signed record exams must fit at 125%`);
+ assert.ok(large[2].overflow.length===0,`${name}: enlarged exams must not overflow horizontally`);
+ assert.equal(await page.locator('#cartellaFinaleWorkerSignature').getAttribute('src'),signedImage,'Signature preserved in the enlarged view');
+ await cleanup(page);
+ assert.deepEqual(await snapshot(page),before,'Enlarged print must preserve saved signatures and archive history');
  assert.ok(layout.every(p=>p.overflow.length===0),`${name}: horizontal overflow: ${JSON.stringify(layout)}`);
  // Cancel a native print, then edit and repeat: no old text or duplicate print fields.
  await page.locator('#altri_rilievi').fill('AGGIORNAMENTO DI PROVA');

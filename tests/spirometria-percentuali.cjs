@@ -10,7 +10,7 @@ assert.equal(predict('F',156,'2006-01-01','2026-10-03').ageUsed,25);
 assert.ok(predict('M',175,'1980-02-30','2026-10-03').error);
 const {chromium,webkit}=require('playwright');
 const fs=require('node:fs'),path=require('node:path');
-const root=path.resolve(__dirname,'..'),server=require('./local-server.cjs')(root);
+const root=path.resolve(__dirname,'..'),server=require('./local-server.cjs')(root,{syntheticDoctorSignature:true});
 (async()=>{
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
  try{for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){

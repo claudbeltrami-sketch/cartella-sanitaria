@@ -4,6 +4,7 @@ import json
 import fitz
 
 root = Path(__file__).resolve().parents[1] / 'tmp/print-layout'
+root.mkdir(parents=True, exist_ok=True)
 problems, summary = [], []
 expected = ['chromium-desktop-standard.pdf', 'chromium-mobile-standard.pdf', 'senza-esami.pdf', 'testi-lunghi.pdf']
 for name in expected:
