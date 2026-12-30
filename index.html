@@ -11,7 +11,7 @@
 <meta http-equiv="Expires" content="0">
 <meta name="lumen-list-build" content="20261012-lista-sessione-v19">
 <meta name="lumen-external-pdf-build" content="20261014-mac-2">
-<meta name="lumen-build" content="20261230-stampa-a4-1">
+<meta name="lumen-build" content="20261230-stampa-a4-2">
 <script src="prova-storage.js?v=20261108-prova-multicartella-1"></script>
 <script src="ruoli-azienda.js?v=20261007-1"></script>
 <script>
@@ -328,13 +328,17 @@ h1{font-size:20px;text-align:center;margin:0 0 2px}h2{font-size:14px;text-align:
     graphs remain printable. Keep the table and graph together, but leave
     clinician-authored text out of the grid so it can flow onto extra pages. */
  .print-cartella .surveillance-page .no-print{display:none!important}
- .print-cartella .surveillance-page .audio-print-summary:has(>.audiogramma-box:not(.hidden)){display:grid;grid-template-columns:minmax(0,44fr) minmax(0,56fr);gap:8px;align-items:center;break-inside:avoid}
+ .print-cartella .surveillance-page .audio-print-summary:has(>.audiogramma-box:not(.hidden)){display:grid;grid-template-columns:minmax(0,44fr) minmax(0,56fr);gap:2px 8px;align-items:center;break-inside:avoid}
+ .print-cartella .surveillance-page .audio-print-summary:has(>.audiogramma-box:not(.hidden))>.audiometry-grid{grid-area:1/1}
+ .print-cartella .surveillance-page .audio-print-summary:has(>.audiogramma-box:not(.hidden))>.audiogramma-box{grid-area:1/2/3/3}
+ .print-cartella .surveillance-page .audio-print-summary:has(>.audiogramma-box:not(.hidden))>.audio-print-result{grid-area:2/1;grid-template-columns:minmax(0,1fr);gap:1px}
+ .print-cartella .surveillance-page .audio-print-result label{max-width:60%;white-space:normal}
  .print-cartella .surveillance-page .audio-print-summary>*{min-width:0}
  .print-cartella .surveillance-page .audiometry-grid{gap:3px;margin:3px 0 4px}
  .print-cartella .surveillance-page .audiometry-row{grid-template-columns:24px repeat(4,minmax(0,1fr));gap:3px}
  .print-cartella .surveillance-page .audiometry-head{font-size:10px}
  .print-cartella .surveillance-page .audiometry-row .lumen-print-value{padding:1px 2px}
- .print-cartella .surveillance-page .audiogramma-box{padding:4px;margin:3px 0}
+ .print-cartella .surveillance-page .audiogramma-box{padding:3px;margin:1px 0}
  .print-cartella .surveillance-page .audiogramma-box svg{height:28mm;max-height:28mm}
  .print-cartella .surveillance-page .audiogramma-box svg text{font-size:18px}
  .print-cartella .surveillance-page .audiogramma-title{font-size:12px;margin-bottom:2px}
@@ -355,7 +359,7 @@ h1{font-size:20px;text-align:center;margin:0 0 2px}h2{font-size:14px;text-align:
  .print-cartella .surveillance-page .visiotest-notes-header>label{display:block;max-width:none;margin-bottom:2px}
  .print-cartella .surveillance-page .spirometry-interpretation{margin-top:3px}
  .print-cartella .surveillance-page .lumen-print-multiline{min-height:0;padding:3px;line-height:1.2}
- .print-cartella .surveillance-page .spirometry-charts{gap:4px;margin:4px 0}
+ .print-cartella .surveillance-page .spirometry-charts{gap:3px;margin:3px 0}
  .print-cartella .surveillance-page .spirometry-chart svg{height:22mm;max-height:22mm}
  .print-cartella .surveillance-page .spirometry-chart svg text{font-size:16px}
  .print-cartella .surveillance-page .spirometry-chart-title{font-size:10px}
@@ -735,8 +739,8 @@ h1{font-size:20px;text-align:center;margin:0 0 2px}h2{font-size:14px;text-align:
 </div>
 <div class="row no-print"><button type="button" id="btnConfermaAudiometria">Conferma valori audiometrici</button><span id="audioConfermaMessaggio" class="small" role="status" aria-live="polite"></span></div>
 <div id="audiogrammaBox" class="audiogramma-box hidden"><div class="audiogramma-title">AUDIOGRAMMA INDICATIVO</div><svg id="audiogrammaSvg" viewBox="0 0 620 280" role="img" aria-label="Audiogramma delle soglie destra e sinistra"></svg><div class="audiogramma-note">DX: cerchi rossi · SX: croci blu · linea verde: riferimento 20 dB HL</div></div>
+<div class="row audio-print-result"><div class="field"><label>Esito audiometria</label><select id="audiometria_esito"><option></option><option>NORMALE</option><option>ALTERATA</option></select></div><div class="field"><label>Difetto riscontrato</label><input id="audiometria_difetto" data-upper></div></div>
 </div>
-<div class="row"><div class="field"><label>Esito audiometria</label><select id="audiometria_esito"><option></option><option>NORMALE</option><option>ALTERATA</option></select></div><div class="field"><label>Difetto riscontrato</label><input id="audiometria_difetto" data-upper></div></div>
 <div class="field full audiometry-interpretation"><label>Interpretazione automatica (modificabile dal medico)</label><textarea id="audiometria_interpretazione" data-upper placeholder="COMPILARE LE SOGLIE DX E SX PER OTTENERE L’INTERPRETAZIONE."></textarea></div>
 <div class="small">Supporto orientativo basato sulle soglie inserite. La valutazione clinica e l’eventuale attribuzione professionale restano di competenza del medico.</div>
 </div></div>
@@ -4594,7 +4598,7 @@ const css=document.createElement('style');css.textContent='.lumen-pathological-h
  }).catch(error=>console.warn('LUMEN: recupero attività aziendali non disponibile',error));
 })();
 </script>
-<script src="lumen-manuale.js?v=20261230-stampa-a4-1"></script>
+<script src="lumen-manuale.js?v=20261230-stampa-a4-2"></script>
 <style>
 .clinical-page .clinical-normal {display:none;align-self:flex-start;width:fit-content;margin:2px 0;padding:4px 8px;font-size:.8rem}
 .clinical-page :placeholder-shown + .clinical-normal {display:inline-block}

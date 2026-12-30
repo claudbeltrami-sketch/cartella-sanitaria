@@ -38,6 +38,8 @@ async function checkExamContent(page){
  }
  const audio=await sheet.locator('.audiometry-grid').boundingBox(),graph=await sheet.locator('#audiogrammaBox').boundingBox();
  assert.ok(audio&&graph&&graph.x>=audio.x+audio.width-1,'Threshold table and audiogram share the printed row');
+ const result=await sheet.locator('.audio-print-result').boundingBox();
+ assert.ok(result&&result.y>=audio.y+audio.height-1&&result.x+result.width<=graph.x+1,'Audio result remains below the thresholds and beside the graph');
 }
 async function finishPrint(page,before){
  await page.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
