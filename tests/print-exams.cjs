@@ -148,10 +148,13 @@ assert '19/10/2027' in p[4].get_text(),'Next visit date must be printed as one r
 `,pdf]);
    }
    await finishPrint(page,autoBefore);
-   await page.goto(origin+'/?prova=fantasma');await page.waitForFunction(()=>window.lumenBatchCertApi&&document.getElementById('nome').value==='FANTASMA');
-   await page.evaluate(d=>window.lumenBatchCertApi.apply(d),fixture);
-   // Compaction may not crop a longer clinician-edited interpretation.
-   if(name==='chromium')for(const scale of [1,1.25]){
+   // Only Chromium produces PDF files; do not navigate WebKit again for an
+   // unused fixture after completing its layout and lifecycle assertions.
+   if(name==='chromium'){
+    await page.goto(origin+'/?prova=fantasma');await page.waitForFunction(()=>window.lumenBatchCertApi&&document.getElementById('nome').value==='FANTASMA');
+    await page.evaluate(d=>window.lumenBatchCertApi.apply(d),fixture);
+    // Compaction may not crop a longer clinician-edited interpretation.
+    for(const scale of [1,1.25]){
     await page.locator('#audiometria_interpretazione').fill(Array.from({length:65},(_,i)=>`NOTA AUDIO ${String(i+1).padStart(3,'0')}: TESTO FITTIZIO DA CONSERVARE IN STAMPA.`).join('\n'));
     await page.locator('#cuore').fill(Array.from({length:35},(_,i)=>`NOTA CLINICA ${String(i+1).padStart(3,'0')}: TESTO FITTIZIO DA CONSERVARE IN STAMPA.`).join('\n'));
     // The real print button commits the focused editor (change/blur) before
@@ -172,6 +175,7 @@ for i in range(1,36): assert f'NOTA CLINICA {i:03d}:' in t,i
 for s in ['FVC 4.75 L','Periodicità protocollo','5. ESAME CLINICO GENERALE']: assert s in t,s
 `,pdf]);
     await finishPrint(page,longBefore);
+    }
    }
    assert.deepEqual(errors,[]);
    console.log('PASS',name);

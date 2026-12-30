@@ -23,6 +23,7 @@ jobs:
         with:
           node-version: '22'
       - name: Installa strumenti di collaudo
+        id: toolchain
         run: |
           npm install --prefix /tmp/lumen-print-check --no-save playwright@1.62.1 html2canvas@1.4.1 jspdf@2.5.1
           node /tmp/lumen-print-check/node_modules/playwright/cli.js install --with-deps chromium webkit
@@ -40,6 +41,7 @@ jobs:
           timeout 120s node tests/print-layout.cjs
           timeout 120s node tests/print-fantasma.cjs
       - name: Collauda PDF per stampante termica
+        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
         env:
           NODE_PATH: /tmp/lumen-print-check/node_modules
         run: |
