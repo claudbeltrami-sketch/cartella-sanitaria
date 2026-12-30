@@ -8,7 +8,7 @@ Object.assign(fixture,{nome:'FANTASMA',codice_fiscale:'',data_nascita:'',lumen_p
  audio_dx_500:'20',audio_dx_1000:'30',audio_dx_2000:'45',audio_dx_4000:'30',
  audio_sx_500:'25',audio_sx_1000:'35',audio_sx_2000:'55',audio_sx_4000:'35',
  spirometria_fvc:'4,75',spirometria_fvc_percentuale:'85',spirometria_fev1:'3,52',spirometria_fev1_percentuale:'80',
- spirometria_pef:'2,3',spirometria_pef_percentuale:'20',accertamenti_integrativi:'ACCERTAMENTO FITTIZIO',valutazioni_conclusive:'VALUTAZIONE FITTIZIA'});
+ spirometria_pef:'2,3',spirometria_pef_percentuale:'20',accertamenti_integrativi:'ACCERTAMENTO FITTIZIO',valutazioni_conclusive:'VALUTAZIONE FITTIZIA',prossima_visita:'2027-10-19'});
 const server=require('./local-server.cjs')(root,{syntheticDoctorSignature:true});
 const examFields=['audio_dx_500','audio_dx_1000','audio_dx_2000','audio_dx_4000',
  'audio_sx_500','audio_sx_1000','audio_sx_2000','audio_sx_4000','audiometria_esito','audiometria_difetto',
@@ -113,6 +113,7 @@ if not int(sys.argv[3]):
 for s in ['5. ESAME CLINICO GENERALE','6. ACCERTAMENTI INTEGRATIVI','7. VALUTAZIONI CONCLUSIVE','ACCERTAMENTO FITTIZIO','VALUTAZIONE FITTIZIA']:
  assert s in clinical,s
 assert '8. GIUDIZIO DI IDONEITÀ' in p[4].get_text()
+assert '19/10/2027' in p[4].get_text(),'Next visit date must be printed as one readable date'
 `,pdf,path.join(out,`exams-${scale}.png`),process.env.BASELINE?'1':'0'],{stdio:'inherit'});
     }
     await finishPrint(page,before);
@@ -143,6 +144,7 @@ clinical=p[3].get_text()
 for s in ['5. ESAME CLINICO GENERALE','6. ACCERTAMENTI INTEGRATIVI','7. VALUTAZIONI CONCLUSIVE','ACCERTAMENTO FITTIZIO','VALUTAZIONE FITTIZIA']:
  assert s in clinical,s
 assert '8. GIUDIZIO DI IDONEITÀ' in p[4].get_text()
+assert '19/10/2027' in p[4].get_text(),'Next visit date must be printed as one readable date'
 `,pdf]);
    }
    await finishPrint(page,autoBefore);

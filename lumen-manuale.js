@@ -34,7 +34,7 @@ if (document.getElementById('book') && document.getElementById('toc')) {
   showCurrentCommands().catch(() => {});
   return;
 }
-const manualUrl = 'manuale-lumen.html?v=20261230-stampa-a4-3';
+const manualUrl = 'manuale-lumen.html?v=20261230-stampa-a4-4';
 let lastField;
 document.addEventListener('focusin',event=>{
   if(event.target.matches('input:not([type=button]):not([type=submit]), textarea, select, [contenteditable=true]')) lastField=event.target;

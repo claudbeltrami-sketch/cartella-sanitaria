@@ -11,7 +11,7 @@
 <meta http-equiv="Expires" content="0">
 <meta name="lumen-list-build" content="20261012-lista-sessione-v19">
 <meta name="lumen-external-pdf-build" content="20261014-mac-2">
-<meta name="lumen-build" content="20261230-stampa-a4-3">
+<meta name="lumen-build" content="20261230-stampa-a4-4">
 <script src="prova-storage.js?v=20261108-prova-multicartella-1"></script>
 <script src="ruoli-azienda.js?v=20261007-1"></script>
 <script>
@@ -367,6 +367,13 @@ h1{font-size:20px;text-align:center;margin:0 0 2px}h2{font-size:14px;text-align:
     Keep multiline findings unconstrained and splittable on later sheets. */
  .print-cartella .clinical-page .clinical-finding .lumen-print-multiline{min-height:20px;padding:3px;line-height:1.2}
  .print-cartella .clinical-page .clinical-finding>label{margin-bottom:2px}
+ /* The long next-visit label and its help must not squeeze the date into
+    one-character lines at enlarged print scales. Preserve all three. */
+ .print-cartella .field.next-visit-field{display:grid;grid-template-columns:minmax(0,1fr) minmax(110px,30%);gap:2px 6px;align-items:baseline}
+ .print-cartella .field.next-visit-field>label{max-width:none}
+ .print-cartella .next-visit-field>.lumen-print-value{white-space:nowrap;overflow-wrap:normal}
+ .print-cartella .field.next-visit-field>.small{grid-column:1/-1}
+
 
 }
 </style>
@@ -850,7 +857,7 @@ window.convertiAltezzaIOS=convertiAltezzaSubito;
 </div>
 <div class="field"><label>Prescrizioni / limitazioni</label><textarea id="prescrizioni" data-upper></textarea></div>
 <div class="row"><div class="field"><label>Periodicità visita medica</label><select id="periodicita"><option></option><option>ANNUALE</option><option>BIENNALE</option><option>QUINQUENNALE</option><option>ALTRO</option></select></div><div class="field"><label>Altro</label><input id="periodicita_altro" data-upper placeholder="Specificare un’altra periodicità della visita"></div></div>
-<div class="field"><label for="prossima_visita">Prossima visita — data stabilita nel giudizio</label><input id="prossima_visita" type="date"><span class="small">Facoltativa se è compilata la periodicità: questa data ha precedenza sul calcolo dello scadenzario.</span></div>
+<div class="field next-visit-field"><label for="prossima_visita">Prossima visita — data stabilita nel giudizio</label><input id="prossima_visita" type="date"><span class="small">Facoltativa se è compilata la periodicità: questa data ha precedenza sul calcolo dello scadenzario.</span></div>
 <div class="row"><div class="field"><label for="luogo_visita">Luogo visita</label><input id="luogo_visita" data-upper placeholder="COMUNE / SEDE DELLA VISITA"></div><div class="field"><label>Data</label><input id="data_giudizio" type="date" class="today"></div></div>
 <p class="small">Avverso il giudizio di idoneità è ammesso ricorso all’Organo di vigilanza territorialmente competente entro 30 giorni. Il lavoratore dichiara di aver ricevuto le informazioni sui rischi lavorativi e sui risultati degli accertamenti sanitari personali.</p>
 <div class="signature-grid"><div class="cartella-worker-signature"><b>Il lavoratore per presa visione</b><div class="worker-sign-output"><img id="cartellaFinaleWorkerSignature" alt="Firma del lavoratore"></div><div class="signature-line"></div></div><div><b>Il Medico Competente</b><div class="firma-medico-cartella"></div><div class="signature-line"></div></div></div>
@@ -4603,7 +4610,7 @@ const css=document.createElement('style');css.textContent='.lumen-pathological-h
  }).catch(error=>console.warn('LUMEN: recupero attività aziendali non disponibile',error));
 })();
 </script>
-<script src="lumen-manuale.js?v=20261230-stampa-a4-3"></script>
+<script src="lumen-manuale.js?v=20261230-stampa-a4-4"></script>
 <style>
 .clinical-page .clinical-normal {display:none;align-self:flex-start;width:fit-content;margin:2px 0;padding:4px 8px;font-size:.8rem}
 .clinical-page :placeholder-shown + .clinical-normal {display:inline-block}
