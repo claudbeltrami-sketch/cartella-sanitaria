@@ -44,7 +44,11 @@ async function checkExamContent(page){
 async function finishPrint(page,before){
  await page.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
  await page.emulateMedia({media:'screen'});
- assert.equal(await examSnapshot(page),before,'Printing must preserve all data and local storage');
+ const previous=JSON.parse(before), current=JSON.parse(await examSnapshot(page));
+ for(const section of ['data','storage']){
+  const changed=[...new Set([...Object.keys(previous[section]),...Object.keys(current[section])])].filter(key=>JSON.stringify(previous[section][key])!==JSON.stringify(current[section][key]));
+  assert.deepEqual(changed,[],`Printing must preserve ${section}; changed keys (no values logged)`);
+ }
  assert.equal(await page.locator('.lumen-print-value,.lumen-print-source').count(),0);
  assert.equal(await page.locator('.clinical-page #lumenSpiroFields').count(),1,'Spirometry must return to the clinical screen');
 }
@@ -148,7 +152,14 @@ assert '8. GIUDIZIO DI IDONEITÀ' in p[4].get_text()
    if(name==='chromium')for(const scale of [1,1.25]){
     await page.locator('#audiometria_interpretazione').fill(Array.from({length:65},(_,i)=>`NOTA AUDIO ${String(i+1).padStart(3,'0')}: TESTO FITTIZIO DA CONSERVARE IN STAMPA.`).join('\n'));
     await page.locator('#cuore').fill(Array.from({length:35},(_,i)=>`NOTA CLINICA ${String(i+1).padStart(3,'0')}: TESTO FITTIZIO DA CONSERVARE IN STAMPA.`).join('\n'));
+    // The real print button commits the focused editor (change/blur) before
+    // opening the print dialog. Complete that normal draft save before the
+    // print-only snapshot, then require exact storage equality afterwards.
+    await page.locator('#cuore').blur();
     const longBefore=await examSnapshot(page);
+    const prior=JSON.parse(longBefore);
+    const drafts=Object.entries(prior.storage).filter(([key])=>key.includes('beltrami_bozza_visita_v1_')).map(([,value])=>JSON.parse(value).data);
+    assert.ok(drafts.some(d=>d.audiometria_interpretazione===prior.data.audiometria_interpretazione&&d.cuore===prior.data.cuore),'Both edited notes must already be safely saved to a synthetic draft');
     await printExams(page,scale);
     const pdf=path.join(out,`exams-long-${scale}.pdf`);
     await page.pdf({path:pdf,preferCSSPageSize:true,printBackground:true,scale});
